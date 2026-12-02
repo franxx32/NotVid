@@ -1,0 +1,3 @@
+# Wide enough for the code's style; long parameter lists still wrap one per line.
+max_width = 120
+use_small_heuristics = "Max"

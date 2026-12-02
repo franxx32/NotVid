@@ -1,0 +1,197 @@
+/* The video stage, drawing layer, tools and play bar (player/). */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0e0e0e;
+}
+.stage .fill {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  filter: blur(40px) saturate(1.2) brightness(0.55);
+}
+.stage .video {
+  position: absolute;
+  display: block;
+  background: #000;
+}
+.stage-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.7);
+}
+.overlay {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+.overlay .hit {
+  pointer-events: all;
+  cursor: move;
+}
+.overlay.drawing {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.overlay.drawing .hit {
+  pointer-events: none;
+}
+.overlay.moving,
+.overlay.moving .hit {
+  cursor: grabbing;
+}
+.sel-box {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.shape-x {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: #fff;
+  color: #1f1f1f;
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  z-index: 2;
+}
+.shape-x:hover {
+  background: var(--range);
+  color: #fff;
+}
+
+/* controls on the video: dark glass in both themes */
+.glass {
+  background: rgba(24, 24, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  color: #f0f0f0;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+}
+.glass svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.glass svg .solid {
+  fill: currentColor;
+  stroke: none;
+}
+.tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+}
+.tools button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+}
+.tools button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+.tools button.on {
+  background: var(--mark);
+  color: #1f1f1f;
+}
+.tools .sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.playbar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 6px;
+  border-radius: 999px;
+  width: min(620px, calc(100% - 24px));
+}
+.playbar .icon,
+.playbar .play {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.playbar .icon:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.playbar .play {
+  width: 34px;
+  height: 34px;
+  background: #fff;
+  color: #1f1f1f;
+}
+.timecode {
+  font-size: 12.5px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.timecode .dim {
+  opacity: 0.6;
+}
+.frame-no {
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--mark);
+  color: #1f1f1f;
+  margin: 0 6px;
+  white-space: nowrap;
+}
+.comment-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.75);
+  text-align: left;
+}
+.comment-pill span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.comment-pill:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}

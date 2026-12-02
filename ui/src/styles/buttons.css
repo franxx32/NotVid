@@ -1,0 +1,47 @@
+/* Shared button styles. */
+.primary,
+.send,
+.ghost,
+.soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.primary,
+.send {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.primary:hover:not(:disabled),
+.send:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.primary kbd,
+.send kbd {
+  background: rgba(255, 255, 255, 0.2);
+}
+.ghost {
+  color: var(--muted);
+}
+.ghost:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.soft {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.soft:hover {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.small {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}

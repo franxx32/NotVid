@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NotVid — agent terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 880px; height: 680px; box-sizing: border-box; padding: 28px; background: #E8DAC0; font-family: 'JetBrains Mono', monospace; position: relative; overflow: hidden">
+  <div style="position: absolute; left: 0; right: 0; top: 0; height: 9px; background: linear-gradient(180deg,#2B7A72 0 3px,#F2B33D 3px 6px,#C8653F 6px 9px)"></div>
+  <div style="height: 100%; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: #2A1F17; box-shadow: 0 24px 60px rgba(59,42,30,.35)">
+    <div style="height: 38px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #3B2A1E; border-bottom: 1px solid #4A3727">
+      <span style="width: 12px; height: 12px; border-radius: 6px; background: #C8653F"></span>
+      <span style="width: 12px; height: 12px; border-radius: 6px; background: #F2B33D"></span>
+      <span style="width: 12px; height: 12px; border-radius: 6px; background: #2B7A72"></span>
+      <span style="flex: 1; text-align: center; font-size: 12px; color: #A79580">agent · ~/videos/my-promo</span>
+    </div>
+    <div style="flex: 1; padding: 16px 18px; font-size: 12.5px; line-height: 1.6; color: #E8DCC6; white-space: pre; overflow: hidden"><span style="color: #A79580">$</span> <span style="color: #F1E7D3">npx notvid --wait</span>
+<span style="color: #A79580">▸</span> Opened 4 videos from ~/videos/my-promo
+<span style="color: #A79580">▸</span> Waiting for your review… <span style="color: #A79580">(window open)</span>
+<span style="color: #7CC4B8">✓</span> <span style="color: #F1E7D3; font-weight: 700">Feedback received — 9 open notes in 3 videos</span>
+
+  <span style="color: #A79580">Note for all videos:</span> Keep the same font and colours across all three.
+                       Don't touch the voiceover.
+
+  <span style="color: #F1E7D3; font-weight: 700">intro.mp4</span> <span style="color: #A79580">(v3, 24.00 s)</span>
+    <span style="color: #A79580">n1</span>  <span style="color: #E8977A">range</span>  00:05.00–00:10.00  Nothing happens here. Cut it.
+    <span style="color: #A79580">n2</span>  <span style="color: #F2B33D">frame</span>  00:12.40 f372      This bounce on the headline feels cheap…
+                                  <span style="color: #A79580">↳ .notvid/snapshots/n2.png · rect, arrow</span>
+    <span style="color: #A79580">n3</span>  <span style="color: #F2B33D">frame</span>  00:18.20 f546      Logo is too close to the edge…
+    <span style="color: #A79580">n4</span>  <span style="color: #E8DCC6">video</span>  —                  Music is too loud under the voiceover.
+  <span style="color: #F1E7D3; font-weight: 700">variant-b.mp4</span> <span style="color: #A79580">(v1, 22.00 s)</span>
+    <span style="color: #A79580">n6</span>  <span style="color: #F2B33D">frame</span>  00:03.10 f93       Caption overlaps the face.
+    <span style="color: #A79580">n7</span>  <span style="color: #E8977A">range</span>  00:14.00–00:16.50  Too slow, speed up.
+  <span style="color: #F1E7D3; font-weight: 700">reel.mp4</span> <span style="color: #A79580">(v2, 15.00 s, 9:16)</span>
+    <span style="color: #A79580">n8</span>  <span style="color: #F2B33D">frame</span>  00:06.20 f186      Caption sits under the Reels buttons…
+    <span style="color: #A79580">n9</span>  <span style="color: #F2B33D">frame</span>  00:11.00 f330      Logo is too small to read on a phone.
+    <span style="color: #A79580">n10</span> <span style="color: #E8977A">range</span>  00:03.00–00:05.00  Intro drags. Get to the hook faster.
+
+<span style="color: #A79580">Full details: ./notvid.json</span>
+
+<span style="color: #A79580">$</span> <span style="color: #F1E7D3">npx notvid retime intro.mp4 --cut 5.00-10.00</span>
+<span style="color: #7CC4B8">✓</span> Time map saved for the next render <span style="color: #A79580">(v3 → v4: 24.00 s → 19.00 s)</span>
+<span style="color: #A79580">$</span> <span style="color: #F1E7D3">npx notvid resolve n2 "Replaced the bounce with an 8-frame fade"</span>
+<span style="color: #7CC4B8">✓</span> n2 marked fixed <span style="color: #A79580">(intro.mp4 v3)</span>
+<span style="color: #A79580">$</span> <span style="display: inline-block; width: 8px; height: 15px; background: #F1E7D3; vertical-align: text-bottom"></span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

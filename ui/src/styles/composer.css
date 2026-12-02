@@ -1,0 +1,120 @@
+/* Comment boxes (composer/). */
+.composer {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(620px, calc(100% - 24px));
+  padding: 10px;
+  box-shadow: var(--pop-shadow);
+}
+.floating-composer {
+  position: absolute;
+  padding: 10px;
+  box-shadow: var(--pop-shadow);
+  z-index: 3;
+}
+/* little pointer towards the shape */
+.floating-composer::before {
+  content: "";
+  position: absolute;
+  left: var(--tip);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+.floating-composer.below::before {
+  top: -7px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.floating-composer.above::before {
+  bottom: -7px;
+  border-left: 0;
+  border-top: 0;
+}
+.floating-composer.side::before {
+  display: none;
+}
+.range-box .tags {
+  margin-top: 8px;
+}
+.fc-head {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0 2px 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--hover);
+}
+.seg button {
+  padding: 3px 11px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.seg button.on {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.where {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer textarea,
+.floating-composer textarea {
+  position: relative;
+  width: 100%;
+  resize: none;
+  border: 1px solid var(--border);
+  outline: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--card);
+  font-size: 13px;
+}
+.composer textarea:focus,
+.floating-composer textarea:focus {
+  border-color: var(--accent);
+}
+.composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tags button {
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--range) 16%, transparent);
+  color: var(--range-ink);
+}

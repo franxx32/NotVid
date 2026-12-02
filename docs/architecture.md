@@ -1,0 +1,229 @@
+# NotVid architecture
+
+Status: 0.1–0.2 built and running; web-only. Last updated 2026-12-02.
+
+NotVid is a video review tool for AI coding agents. An agent renders a video and opens it in NotVid. You watch it and leave notes on frames (with drawings), on time ranges, or on the whole video. The agent then reads the notes, fixes the video, re-renders, and marks the notes fixed.
+
+## Overview
+
+```
+ Coding agent (Claude Code, Cursor, Codex…)          You
+        │  npx notvid review --wait                    │  watch, draw, comment
+        ▼                                              ▼
+┌──────────────────────── notvid binary (Rust) ────────────────────────┐
+│  CLI + MCP  ──►  notvid-core  ◄──►  Local server  ◄──►  Review UI    │
+│  clap, rmcp      notes, retime,     axum on 127.0.0.1    browser tab │
+│                  versions, watch    video, API, events   React 19    │
+│                         │                                            │
+│                   ffmpeg sidecar (probe, preview proxy, frames)      │
+└─────────────────────────┼────────────────────────────────────────────┘
+                          ▼
+            Project folder: videos · notvid.json · .notvid/
+```
+
+There is one binary with two ways in:
+
+- **The CLI** works with any agent that can run a shell command.
+- **The MCP server** (`notvid mcp`) is for agents that prefer tools.
+
+The review UI is a web page in your own browser; there is no native window (see [web-only](#web-only-for-now)). That also covers SSH and headless machines: forward the port and open the link.
+
+## Review loop
+
+1. **The agent asks for a review.** It renders to a folder and runs `npx notvid review --wait ./out`.
+2. **The tab opens.** The binary starts the local server and opens its sign-in link in your browser. If a NotVid tab is already open for that folder, it reuses that one. The command then blocks.
+3. **You leave notes.** Each one is saved to `notvid.json` straight away. A frame note also saves a PNG of the frame with your drawing to `.notvid/snapshots/<id>.png`.
+4. **You send.** You click **Send to agent** in the Notes footer. The session is marked submitted, and the command waiting in step 2 prints a summary (text, or `--json`) and exits with code 0.
+5. **The agent fixes and re-renders.** It reports any cuts with `notvid retime` and marks notes with `notvid resolve <id> "<what changed>"`.
+6. **The window updates.** The watcher sees the new file hash and records a new version. Open notes are moved to their new times using the time map. The window updates live and shows the "changed on disk" banner.
+7. **You close the loop.** Fixed notes show under **Resolved**, where you can **Reopen** them or click **Looks good**.
+
+## Components
+
+| Part | What it does | Built with |
+|---|---|---|
+| CLI | `review`, `list`, `resolve`, `retime`, `mcp`, `setup`; text or `--json` output | `clap` |
+| MCP server | The same actions as MCP tools, over stdio | `rmcp` |
+| notvid-core | Note store, versions, time map, folder watcher, safe writes | `serde`, `notify`, `blake3`, `fd-lock`, `tempfile` |
+| Local server | Streams video with HTTP Range (for seeking), JSON API, live updates over server-sent events | `axum`, `tokio` |
+| Review UI | The screens in [design/](design/README.md) | Browser tab (installable as an app), React 19 + TypeScript + Vite 8; SVG drawing layer |
+| ffmpeg | Reads frame rate and duration; makes a playable proxy when the browser can't play a file | system ffmpeg, or downloaded once by `notvid setup` |
+
+## CLI
+
+```
+notvid [dir]                              open the review window, don't wait
+notvid review [dir] --wait [--json] [--timeout 1800]   (seconds)
+notvid list [--all] [--json]              print open notes (--all: fixed ones too)
+notvid resolve <id> "<message>"           mark a note fixed, with what was done
+notvid retime <file> --cut 5.00-10.00     report a timing change for the next render
+              --insert 12.00:2.50 | --speed 3.00-6.00:1.5
+```
+
+Planned for 0.3: `notvid mcp` (run as an MCP server over stdio) and `notvid setup` (check or download ffmpeg).
+
+Exit codes for `review --wait`:
+
+| Code | Meaning |
+|---|---|
+| 0 | Feedback sent |
+| 2 | Window closed without sending (planned; today it keeps waiting) |
+| 3 | Timed out |
+
+MCP tools (planned):
+
+- `open_review`
+- `wait_for_feedback`
+- `list_notes`
+- `resolve_note`
+- `report_retime`
+
+## Data: `notvid.json`
+
+`notvid.json` lives in the reviewed folder, next to the videos. Temporary and generated files go in `.notvid/`:
+
+- `snapshots/`: frame PNGs with drawings
+- `previews/`: proxy files ffmpeg made for formats the browser can't play
+- `lock`: the write lock
+
+`schema/notvid.schema.json` will be published so agents can validate the file.
+
+```jsonc
+{
+  "schema": 1,
+  "revision": 42,                       // bumped on every write
+  "session": { "id": "s_…", "status": "reviewing", "submittedAt": null,
+               "message": "Keep the same font and colours across all three." },
+  "videos": [{
+    "file": "intro.mp4",
+    "versions": [
+      { "v": 3, "hash": "blake3:…", "duration": 24.0, "fps": 30, "width": 1920, "height": 1080 },
+      { "v": 4, "hash": "blake3:…", "duration": 19.0, "fps": 30,
+        "timeMap": [ { "old": [0, 5], "new": [0, 5] }, { "old": [10, 24], "new": [5, 19] } ],
+        "timeMapSource": "agent" }
+    ],
+    "notes": [
+      { "id": "n3", "kind": "frame", "version": 3, "t": 18.2, "frame": 546,
+        "text": "Logo is too close to the edge.",
+        "shapes": [ { "type": "rect", "x": 0.06, "y": 0.30, "w": 0.70, "h": 0.21 } ],
+        "snapshot": ".notvid/snapshots/n3.png",
+        "status": "open",
+        "positions": { "4": { "t": 13.2, "frame": 396, "confidence": "agent" } } },
+      { "id": "n1", "kind": "range", "version": 3, "start": 5.0, "end": 10.0,
+        "text": "Nothing happens here. Cut it.", "status": "fixed",
+        "resolution": { "by": "agent", "message": "Cut 5.00–10.00." } }
+    ]
+  }]
+}
+```
+
+- **Note kinds:** `frame` (with optional shapes), `range`, `video`.
+- **Statuses:**
+  - `open`
+  - `fixed`: the agent says it's done
+  - `accepted`: you clicked Looks good
+
+  Reopen sets a note back to `open`.
+- **Shapes:** `pen`, `circle`, `rect`, `arrow`. Coordinates are 0–1 fractions of the frame, so they work at any resolution. There is one highlighter colour.
+- **Positions:** a note keeps the time and version it was written on. Later versions add an entry to `positions` instead of overwriting the original.
+
+## Time remapping
+
+When the agent cuts, inserts or retimes, the notes have to move with the video.
+
+- **The agent reports the change.** It runs `notvid retime` before re-rendering. That writes a pending `timeMap` made of `old → new` segments, and the next new file hash picks it up.
+- **Notes are remapped.** Times inside a mapped segment are shifted, and scaled if the speed changed. A note inside a cut is kept and flagged as "removed by cut". The card shows the shift, for example "−5 s · was 00:18.20".
+- **If no map is reported but the length changed,** notes keep their old times and are marked **unconfirmed** so you can check them.
+- **Later:** automatic matching by perceptual frame hash, to suggest positions when no map was reported.
+
+## Video playback
+
+- **Frame accuracy:** the UI uses `requestVideoFrameCallback` to know which frame is on screen. Where that isn't available, it calculates the frame from `currentTime × fps`. The fps always comes from ffprobe on the original file.
+- **What each browser can play:** H.264, VP9 and AV1 play everywhere. HEVC plays in Safari and in Chrome/Edge where the OS has a decoder. ProRes plays only in Safari on macOS.
+
+  If a file fails the playability check, ffmpeg makes an H.264 proxy in `.notvid/previews/`. Notes still refer to the original file's frames.
+- **Why video goes through the local server:**
+  - seeking (HTTP Range) is reliable;
+  - the page and the video share one origin, so drawing a frame to a canvas for the snapshot PNG isn't blocked.
+
+## Local server security
+
+Any web page you visit can send requests to `127.0.0.1`, so listening only on 127.0.0.1 isn't enough. The server (`crates/notvid/src/server/security.rs`, `guard`) adds three checks:
+
+- **Host check:** it only answers requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]` on its own port. A DNS-rebinding page arrives with its own host name and gets 403.
+- **Origin check:** a request that carries an `Origin` from another site gets 403, even with a valid cookie.
+- **Sign-in token:** notes, video and snapshots (`/api/*`, `/media/*`, `/snapshots/*`) need a secret token. The CLI prints a link, `http://127.0.0.1:<port>/auth?token=…`. Opening it sets an `HttpOnly; SameSite=Strict` cookie and goes to the review page. The CLI itself sends the token in an `x-notvid-token` header. Only `/api/ping`, which the CLI uses to find a running server, is open.
+
+The token and port live in `.notvid/server.json` (mode 0600) and survive restarts, so a signed-in tab keeps working. The cookie name includes a hash of the folder, because browsers don't separate cookies by port. A tab without the cookie shows "Open NotVid from your terminal" instead of the app.
+
+The port is the one this folder used last, else 4747, else a random free one. A stable address keeps the saved theme and the installed app working.
+
+## Web-only (for now)
+
+NotVid runs in the browser you already have. There is no Tauri or Electron window.
+
+- **Why:**
+  - It's one less thing to build, sign and ship per platform.
+  - Chrome and Safari play more codecs than the system webviews do (WebKitGTK depends on GStreamer plugins; WebView2 lacks HEVC by default).
+  - It works the same over SSH.
+- **App feel:** the page has a web app manifest and icons (`ui/public/`). In Chrome or Edge, **Install NotVid** in the address bar gives it its own window and Dock/taskbar icon. In Safari, use File → Add to Dock.
+- **What a native window would add later:** a single window reused by every run, and a way to drop the sign-in link. If that becomes worth it, a Tauri shell can load the same server URL without changing the UI.
+
+## Safe writes
+
+The app and the agent can write `notvid.json` at the same time. To keep it safe:
+
+- **Lock:** take a file lock on `.notvid/lock` (`fd-lock`).
+- **Write:** write a temporary file, then rename it over `notvid.json`, so a half-written file is never seen.
+- **Detect conflicts:** every write bumps `revision`. If the file changed since it was read, re-read it and merge per note `id`.
+- **Watch:** the watcher (`notify` + debouncer) ignores the app's own writes.
+
+## Stack and versions (checked 2026-12-02)
+
+| Tool | Version | Notes |
+|---|---|---|
+| Rust | 1.100 stable, edition 2024 | 1.101 due 2026-12-24 |
+| React | 19.3 | |
+| Vite | 8 | Build needs Node 20.19+ or 22.12+ |
+| TypeScript | latest stable | check at setup |
+| rmcp | 3.6.0 | confirm on crates.io |
+| axum, tokio, clap, serde, notify, blake3 | latest stable | confirm on crates.io at setup |
+| FFmpeg | 9.0 (8.x fine) | only probe + H.264 encode needed |
+| Tests | `cargo test`, Vitest, Playwright | |
+
+## Distribution
+
+- **npm:** the `notvid` package has optionalDependencies on six platform packages: `@notvid/darwin-arm64`, `darwin-x64`, `win32-x64`, `win32-arm64`, `linux-x64`, `linux-arm64`. This is the esbuild/Biome pattern: npm installs only the matching binary, so `npx notvid` needs no Rust.
+- **Builds:** GitHub Actions runs `npm run build` in `ui/` (the page is embedded in the binary), then `cargo build --release` for each target.
+- **Not bundled:** ffmpeg (size and licensing).
+- **Also:** `cargo install notvid`. A Homebrew tap can come later.
+
+## Repo layout
+
+```
+crates/notvid-core/     the rules: data model, store, notes, time map, folder sync, report (no HTTP, no CLI)
+crates/notvid/          the binary: CLI commands, local web server (embeds ui/dist)
+ui/src/                 React app, one folder per feature (player, timeline, composer, notes…)
+scripts/                make-samples.sh (dev-only test videos)
+samples/                test videos for development
+docs/                   this folder
+```
+
+Later: `npm/` (notvid + platform packages) and `schema/` (notvid.schema.json). File by file, with where to start reading: [reading-the-code.md](reading-the-code.md).
+
+## Roadmap
+
+| Version | Scope |
+|---|---|
+| 0.1 | Open a folder, play MP4/MOV, frame/range/video notes, drawing, `notvid.json`, `review --wait`, `resolve` |
+| 0.2 | Versions, `retime` and time map, the "changed on disk" banner, Resolved section with Reopen and Looks good |
+| 0.3 | MCP server, ffmpeg proxy for unplayable formats |
+| 0.4 | npm packages for all platforms, CI releases |
+| Later | Maybe a Tauri window (see [web-only](#web-only-for-now)); frame matching without a time map; links back to HyperFrames/Remotion composition source |
+
+## Open questions
+
+- Should NotVid ship on macOS first and add Windows and Linux after 0.1?
+- Should a note on a file that was deleted or renamed be kept or archived?
+- Should "Looks good" on every note auto-close the session for that video?
+- Session history: keep past rounds in `notvid.json`, or move them to `.notvid/history/`?

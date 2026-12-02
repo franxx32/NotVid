@@ -1,0 +1,190 @@
+/* The timeline: ruler, thumbnail strip, range tracks (timeline/). */
+.timeline {
+  padding: 2px 2px 2px;
+  user-select: none;
+}
+.ruler {
+  position: relative;
+  height: 20px;
+  font-size: 10px;
+  color: var(--muted);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ruler span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ruler span:first-child {
+  transform: none;
+}
+.track-area {
+  position: relative;
+}
+.track-area.picking {
+  cursor: col-resize;
+}
+.strip {
+  position: relative;
+  height: 44px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--press);
+  cursor: crosshair;
+  touch-action: none;
+}
+.strip img {
+  height: 100%;
+  object-fit: cover;
+  flex: none;
+  pointer-events: none;
+}
+.strip-tint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--range) 30%, transparent);
+  pointer-events: none;
+}
+.selection {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  border: 2px solid #fff;
+  background: color-mix(in srgb, var(--range) 22%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* range tracks under the strip */
+.lanes {
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-top: 2px;
+}
+.lanes-inner {
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+}
+.lane-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 4px;
+  background: var(--hover);
+  pointer-events: none;
+}
+.bar {
+  position: absolute;
+  min-width: 6px;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--range) 78%, var(--surface));
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.bar.editable {
+  cursor: grab;
+}
+.bar.dragging {
+  cursor: grabbing;
+  z-index: 2;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.bar.dragging.start,
+.bar.dragging.end {
+  cursor: ew-resize;
+}
+.bar.resolved {
+  opacity: 0.4;
+}
+.bar.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--range);
+}
+.bar.draft {
+  background: color-mix(in srgb, var(--range) 35%, transparent);
+  border: 1.5px dashed #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.bar .label {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.bar .grip {
+  flex: none;
+  align-self: stretch;
+  width: 7px;
+  cursor: ew-resize;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.18);
+}
+.bar .grip::after {
+  content: "";
+  display: block;
+  width: 2px;
+  height: 10px;
+  margin: 6px auto 0;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.bar.editable:hover .grip {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+/* frame notes: a marker hanging from the top edge */
+.pin {
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 16px;
+  margin-left: -6px;
+  border-radius: 6px 6px 6px 1px;
+  background: var(--mark);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.pin.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--mark);
+}
+.cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--range);
+  pointer-events: none;
+}
+.playhead {
+  position: absolute;
+  top: -20px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 10px;
+  border-radius: 3px 3px 6px 6px;
+  background: var(--accent);
+}

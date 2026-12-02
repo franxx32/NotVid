@@ -1,0 +1,19 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-02T12:00:00Z" },
+  "title": "NotVid Mockups",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 900, "title": "1 · Review — frame note with drawing", "expand": "fill", "is_interactive": true },
+    "RangeResolved.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 900, "title": "2 · Range note + resolved notes after a re-render", "expand": "fill", "is_interactive": true },
+    "SendToAgent.dc.html": { "x": 0, "y": 1020, "w": 1440, "h": 900, "title": "3 · Send to agent", "expand": "fill" },
+    "Terminal.dc.html": { "x": 1520, "y": 1020, "w": 880, "h": 680, "title": "4 · What the agent sees (npx notvid --wait)" },
+    "StyleLavenderVertical.dc.html": { "x": 0, "y": 2040, "w": 1440, "h": 900, "title": "5 · Vertical video (9:16)", "expand": "fill" }
+  },
+  "order": ["Main.dc.html", "RangeResolved.dc.html", "SendToAgent.dc.html", "Terminal.dc.html", "StyleLavenderVertical.dc.html"],
+  "notes": {
+    "heading": { "x": 0, "y": -300, "text": "NotVid — video review for AI agents", "kind": "title1", "maxW": 2960 }
+  },
+  "designSystems": []
+}

@@ -1,0 +1,33 @@
+import type { Project } from "../api/types";
+import { isOpen, openNoteCount } from "../model/notes";
+import { plural } from "../shared/format";
+
+/** Bottom of the Notes panel: totals across all videos, the agent's state, and "Send to agent". */
+export function SendFooter({ project, agentWaiting, onSend }: { project: Project | null; agentWaiting: boolean; onSend: () => void }) {
+  const videos = project?.videos ?? [];
+  const openTotal = openNoteCount(project);
+  const videosWithOpenNotes = videos.filter((video) => video.notes.some(isOpen)).length;
+  const session = project?.session;
+  // Feedback was sent and nobody is waiting for more: the agent is busy fixing.
+  const agentWorking = session?.status === "submitted" && !agentWaiting;
+
+  const agentLabel = agentWaiting ? "Agent is waiting" : agentWorking ? `Agent is working · round ${session?.round}` : "No agent waiting";
+  const agentClass = agentWaiting ? " waiting" : agentWorking ? " working" : "";
+
+  return (
+    <footer className="notes-foot">
+      <div className="summary">
+        <span>
+          <b>{openTotal}</b> open in {plural(videosWithOpenNotes, "video")}
+        </span>
+        <span className={`agent${agentClass}`}>
+          <i />
+          {agentLabel}
+        </span>
+      </div>
+      <button className="send" onClick={onSend} disabled={openTotal === 0}>
+        Send to agent <kbd>⌘↵</kbd>
+      </button>
+    </footer>
+  );
+}

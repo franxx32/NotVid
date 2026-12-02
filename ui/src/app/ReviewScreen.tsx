@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Shape } from "../api/types";
+import type { useServerState } from "../api/useServerState";
+import type { Tool } from "../drawing/tools";
+import { frameAt } from "../model/frames";
+import { countMovedNotes, cutsIn, isOpen, openNoteCount, placeNotes, savedShapesOn } from "../model/notes";
+import { type NoteFilter, NotesPanel } from "../notes/NotesPanel";
+import { Player } from "../player/Player";
+import { useClock } from "../player/useClock";
+import { useClickAwayDiscard, useDiscardOnFrameChange } from "../review/useClickAwayDiscard";
+import { useCurrentVideo } from "../review/useCurrentVideo";
+import { useDraft } from "../review/useDraft";
+import { useFollowNewRenders } from "../review/useFollowNewRenders";
+import { useKeyboardShortcuts } from "../review/useKeyboardShortcuts";
+import { useNoteActions } from "../review/useNoteActions";
+import { usePlayback } from "../review/usePlayback";
+import type { CommentDraft } from "../review/types";
+import { SendDialog } from "../send/SendDialog";
+import { useSavedFlag } from "../shared/storage";
+import { useToast } from "../shared/useToast";
+import type { Theme } from "../theme/useTheme";
+import { Timeline } from "../timeline/Timeline";
+import { VideoList } from "../videos/VideoList";
+import { ErrorBanner, OutdatedBanner, StoppedBanner, SwitchedBanner } from "./Banners";
+import { TopBar } from "./TopBar";
+
+interface Props {
+  server: ReturnType<typeof useServerState>;
+  theme: Theme;
+  onThemeChange: (theme: Theme) => void;
+}
+
+/**
+ * The review: videos on the left, the player and timeline in the middle, notes on the right.
+ * This component connects the pieces; the logic lives in the `review/` hooks.
+ */
+export function ReviewScreen({ server, theme, onThemeChange }: Props) {
+  const { state, connected, error } = server;
+  const project = state?.project ?? null;
+  const videos = useMemo(() => project?.videos ?? [], [project]);
+
+  // ---------- what's on screen ----------
+  const current = useCurrentVideo(videos);
+  const { video, version, newest, isOutdated } = current;
+  const fps = version?.fps || 30;
+  const src = video && !video.missing && version ? `/media/${encodeURIComponent(video.file)}?v=${version.v}` : null;
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const clock = useClock(videoRef, src ?? "");
+  const playback = usePlayback(videoRef, fps);
+  const duration = clock.duration || version?.duration || 0;
+  const frame = frameAt(clock.t, fps);
+  const aspect = version?.width && version.height ? version.width / version.height : clock.size ? clock.size.w / clock.size.h : 16 / 9;
+
+  useEffect(() => {
+    if (state) document.title = `${state.name} · NotVid`;
+  }, [state]);
+
+  // ---------- what you're doing ----------
+  const draft = useDraft();
+  const [tool, setTool] = useState<Tool>("select");
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<NoteFilter>("all");
+  const [showResolved, setShowResolved] = useSavedFlag("resolved");
+  const [sendOpen, setSendOpen] = useState(false);
+  const [toast, showToast] = useToast();
+  /** You can't comment on an old version: its file was replaced on disk. */
+  const canComment = !!src && !isOutdated;
+
+  const { notice, dismissNotice } = useFollowNewRenders({
+    video,
+    newest,
+    isOutdated,
+    isEditing: draft.comment !== null || draft.hasShapes,
+    showVersion: current.showVersion,
+  });
+
+  const notes = useNoteActions({
+    video,
+    version,
+    fps,
+    videoRef,
+    draft,
+    seek: playback.seek,
+    setActiveNote: setActiveNoteId,
+    showToast,
+    onSaved: () => setTool("select"),
+  });
+
+  // ---------- notes on this version ----------
+  const placed = useMemo(() => (video && version ? placeNotes(video, version.v) : []), [video, version]);
+  const notesOnTimeline = placed.filter(({ note }) => showResolved || isOpen(note) || note.id === activeNoteId);
+  const savedShapes = clock.playing ? [] : savedShapesOn(placed, frame, fps, activeNoteId);
+  const cuts = useMemo(() => cutsIn(version), [version]);
+  const movedOnNewest = video && newest && isOutdated ? countMovedNotes(video, newest.v) : 0;
+
+  // ---------- actions ----------
+  function chooseVideo(file: string) {
+    if (file === current.file) return;
+    current.choose(file);
+    draft.discard();
+    setActiveNoteId(null);
+  }
+
+  function chooseTool(next: Tool) {
+    setTool(next);
+    if (next !== "select") playback.pause(); // you draw on a still frame
+  }
+
+  /** A new shape: select it, go back to the select tool (so you can move it), open the comment box. */
+  function onDraw(shape: Shape, onFrame: number) {
+    if (!canComment) return;
+    draft.addShape(shape, onFrame);
+    setTool("select");
+  }
+
+  /** "Comment…" or C: a frame note, or a range note if a range is picked and nothing is drawn. */
+  function openComment() {
+    if (!canComment) return;
+    playback.pause();
+    draft.setComment((open) => open ?? { kind: !draft.hasShapes && draft.range ? "range" : "frame", text: "" });
+  }
+
+  /** Switching the comment box to "Range" without a range picks two seconds from here. */
+  function changeComment(comment: CommentDraft | null) {
+    if (comment?.kind === "range" && !draft.range) {
+      const now = videoRef.current?.currentTime ?? clock.t;
+      draft.setRange({ start: now, end: Math.min(duration || now + 2, now + 2) });
+    }
+    draft.setComment(comment);
+  }
+
+  function onRangePicked() {
+    playback.pause();
+    if (canComment) draft.openComment("range");
+  }
+
+  /** Esc: drop the draft, else put the tool back, else unselect the note. */
+  function escape() {
+    if (draft.isPending) draft.discard();
+    else if (tool !== "select") setTool("select");
+    else setActiveNoteId(null);
+  }
+
+  useClickAwayDiscard({ isPending: draft.isPending, hasText: draft.hasText, discard: draft.discard, deselect: () => draft.setSelectedShape(null) });
+  useDiscardOnFrameChange({ frame, shapesFrame: draft.shapesFrame, hasText: draft.hasText, discard: draft.discard });
+
+  const selectedShape = draft.selectedShape;
+  useKeyboardShortcuts({
+    disabled: sendOpen,
+    fps,
+    togglePlay: playback.togglePlay,
+    step: playback.step,
+    openComment,
+    deleteSelectedShape: selectedShape !== null ? () => draft.removeShape(selectedShape) : null,
+    escape,
+    chooseTool,
+    undo: draft.undoLastShape,
+    send: () => {
+      if (openNoteCount(project) > 0) setSendOpen(true);
+    },
+  });
+
+  // ---------- page ----------
+  return (
+    <div className="app">
+      <TopBar dir={state?.dir} connected={connected} theme={theme} onThemeChange={onThemeChange} />
+
+      <div className="cols">
+        <VideoList videos={videos} selected={current.file} onSelect={chooseVideo} />
+
+        <main className="center">
+          {!connected && <StoppedBanner />}
+          {error && connected && <ErrorBanner message={error} />}
+          {isOutdated && video && newest && (
+            <OutdatedBanner file={video.file} newestVersion={newest.v} movedNotes={movedOnNewest} onReload={() => current.showVersion(video.file, newest.v)} />
+          )}
+          {notice && !isOutdated && notice.file === video?.file && <SwitchedBanner notice={notice} onDismiss={dismissNotice} />}
+
+          <section className="panel player-card">
+            <Player
+              videoRef={videoRef}
+              src={src}
+              missing={!!video?.missing}
+              fps={fps}
+              time={clock.t}
+              duration={duration}
+              playing={clock.playing}
+              pictureSize={clock.size}
+              tool={tool}
+              onToolChange={chooseTool}
+              draft={draft}
+              savedShapes={savedShapes}
+              canComment={canComment}
+              saving={notes.saving}
+              onDraw={onDraw}
+              onCommentChange={changeComment}
+              onOpenComment={openComment}
+              onSaveComment={notes.saveComment}
+              onTogglePlay={playback.togglePlay}
+              onStep={playback.step}
+            />
+            <Timeline
+              src={src}
+              duration={duration}
+              time={clock.t}
+              aspect={aspect}
+              placed={notesOnTimeline}
+              cuts={cuts}
+              range={draft.range}
+              setRange={draft.setRange}
+              activeNoteId={activeNoteId}
+              onSeek={playback.seek}
+              onPickNote={notes.openNote}
+              onMoveNote={notes.moveRange}
+              canEdit={canComment}
+              onRangePicked={onRangePicked}
+            />
+          </section>
+        </main>
+
+        <NotesPanel
+          placed={placed}
+          fps={fps}
+          showResolved={showResolved}
+          setShowResolved={setShowResolved}
+          filter={filter}
+          setFilter={setFilter}
+          activeNoteId={activeNoteId}
+          onPick={notes.openNote}
+          onStatus={notes.setStatus}
+          onDelete={notes.deleteNote}
+          project={project}
+          agentWaiting={!!state?.agentWaiting}
+          onSend={() => setSendOpen(true)}
+        />
+      </div>
+
+      {sendOpen && project && <SendDialog project={project} agentWaiting={!!state?.agentWaiting} onClose={() => setSendOpen(false)} />}
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}

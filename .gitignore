@@ -1,0 +1,9 @@
+/target
+node_modules/
+/ui/dist
+.DS_Store
+# review data created when you run notvid on a folder inside this repo
+.notvid/
+/samples/**/notvid.json
+/samples/*.mp4
+/samples/*.mov

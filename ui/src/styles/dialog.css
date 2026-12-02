@@ -1,0 +1,101 @@
+/* The Send to agent dialog (send/SendDialog.tsx). */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 16px;
+}
+.dialog {
+  width: min(480px, 100%);
+  padding: 20px;
+  box-shadow: var(--pop-shadow);
+}
+.lead {
+  color: var(--muted);
+  margin: 8px 0 14px;
+}
+.send-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.send-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.send-list .file {
+  flex: 1;
+  font-size: 12px;
+}
+.kinds {
+  display: flex;
+  gap: 4px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.field textarea {
+  resize: vertical;
+  border: 1px solid var(--border);
+  outline: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--card);
+  font-size: 13px;
+  color: var(--text);
+}
+.field textarea:focus {
+  border-color: var(--accent);
+}
+.files {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.cmd {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #1f1f1f;
+  color: #f0f0f0;
+  font-size: 13px;
+  user-select: all;
+}
+.error {
+  color: var(--range-ink);
+  margin: 8px 0 0;
+}
+.dialog-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12.5px;
+  box-shadow: var(--pop-shadow);
+}

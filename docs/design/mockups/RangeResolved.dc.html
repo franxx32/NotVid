@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NotVid — Range note after re-render</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600&amp;family=Fraunces:ital,opsz,wght@1,9..144,600..800&amp;family=DM+Mono:wght@400;500&amp;family=Inter:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E8DAC0}
+*{box-sizing:border-box}
+a{color:#7A6552}a:hover{color:#3B2A1E}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{position:relative;height:100vh;min-height:760px;display:flex;flex-direction:column;background:#E8DAC0;color:#3B2A1E;font-family:'Lexend',sans-serif;font-size:14px;overflow:hidden}
+.grow{flex:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ambient light from the current video, so the glass has something to show */
+.ambient{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(80px)}
+.b1{left:28%;top:18%;width:46%;height:52%;background:#2B7A72;opacity:.42}
+.b2{left:52%;top:46%;width:26%;height:30%;background:#F2C14E;opacity:.3}
+.b3{left:20%;top:52%;width:24%;height:30%;background:#C8653F;opacity:.3}
+
+/* top */
+.top{position:relative;flex:none;height:64px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;padding:0 20px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:26px;height:26px;border-radius:9px;background:#2B7A72;display:flex;align-items:center;justify-content:center;flex:none}
+.name{font-weight:500;font-size:16px}
+.path{font-family:'DM Mono',monospace;font-size:12px;color:#7A6552;background:rgba(255,255,255,.55);border-radius:999px;padding:6px 12px;white-space:nowrap}
+.send{height:40px;padding:0 6px 0 18px;border-radius:999px;border:0;background:#2B7A72;color:#FFFFFF;font-weight:600;font-size:14px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 22px rgba(43,122,114,.35)}
+.sendn{min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:#FFFFFF;color:#2B7A72;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.top-r{justify-self:end;display:flex;align-items:center;gap:6px;font-size:12px;color:#7A6552}
+
+/* layout */
+.body{position:relative;flex:1;min-height:0;display:flex;gap:14px;padding:0 20px 20px}
+.pnl{background:rgba(255,255,255,.56);border:1px solid rgba(255,255,255,.75);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);border-radius:22px;box-shadow:0 1px 2px rgba(90,60,30,.05),0 12px 32px rgba(90,60,30,.10);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.videos{width:240px;flex:none}
+.notes{width:340px;flex:none}
+.center{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
+.sec-h{display:flex;align-items:center;gap:8px;padding:14px 14px 10px 16px}
+.sec-h h2{margin:0;font-weight:400;font-size:15px}
+.sec-c{font-size:12px;color:#7A6552;font-family:'DM Mono',monospace}
+
+/* video list */
+.vlist{flex:1;overflow:auto;padding:0 8px;display:flex;flex-direction:column;gap:4px}
+.vid{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;border:1px solid transparent;background:transparent;text-align:left;width:100%}
+.vid[aria-current="true"]{background:rgba(255,255,255,.8);border-color:#A9D3CB}
+.vid[aria-current="true"] .vname{color:#22655E}
+.th{width:58px;height:33px;border-radius:8px;flex:none}
+.th1{background:#0F2240}.th2{background:#3B2F22}.th3{background:#1C1710}
+.th-v{width:24px;height:42px;margin:0 17px;background:#2A1B3D}
+.vmeta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.vname{font-family:'DM Mono',monospace;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vsub{font-size:11px;color:#7A6552}
+.cnt{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#F7E3B5;color:#8A5A00;font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.cnt.cnt0{background:rgba(255,255,255,.7);color:#7A6552}
+.watch{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid rgba(255,255,255,.7);font-size:12px;color:#7A6552}
+.led{width:8px;height:8px;border-radius:4px;background:#2B7A72}
+
+/* player */
+.player{width:100%;max-width:1000px;padding:10px}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#0F2240;border-radius:14px 14px 6px 6px;overflow:hidden;container-type:inline-size}
+.f-logo{position:absolute;left:6%;top:8%;display:flex;align-items:center;gap:1.2cqw}
+.f-mark{width:3.2cqw;height:3.2cqw;border-radius:.8cqw;background:#F2C14E}
+.f-brand{font-family:Inter,sans-serif;font-weight:700;font-size:2.2cqw;color:#F4F5F7}
+.f-h{position:absolute;left:7.5%;top:33%;font-family:Inter,sans-serif;font-weight:700;font-size:6.2cqw;line-height:1.05;letter-spacing:-.02em;color:#FFFFFF}
+.f-s{position:absolute;left:7.5%;top:55%;font-family:Inter,sans-serif;font-size:2.3cqw;color:#8EA3C2}
+.ann{position:absolute;inset:0;width:100%;height:100%}
+.mk{fill:none;stroke:#F2B33D;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.mk.dash{stroke-dasharray:14 10;stroke-width:4}
+.tag-n{position:absolute;left:6%;top:25.5%;padding:2px 8px;border-radius:999px;background:#F2B33D;color:#3B2A1E;font-size:12px;font-weight:600;font-family:'DM Mono',monospace}
+
+/* liquid glass on the video */
+.glass{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 30px rgba(30,20,10,.3);backdrop-filter:blur(18px) saturate(170%);-webkit-backdrop-filter:blur(18px) saturate(170%);color:#FFFFFF}
+.tools{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:999px}
+.tool{width:34px;height:34px;border-radius:999px;border:0;background:transparent;color:#FFFFFF;display:flex;align-items:center;justify-content:center}
+.tool:hover{background:rgba(255,255,255,.14)}
+.tool[aria-pressed="true"]{background:#F2B33D;color:#3B2A1E}
+.tsep{height:1px;margin:4px 6px;background:rgba(255,255,255,.3)}
+.gbar{position:absolute;left:12px;right:12px;bottom:12px;height:50px;display:flex;align-items:center;gap:4px;padding:0 7px;border-radius:999px}
+.gbtn{width:36px;height:36px;border-radius:999px;border:0;background:transparent;color:#FFFFFF;display:flex;align-items:center;justify-content:center;flex:none}
+.gbtn:hover{background:rgba(255,255,255,.14)}
+.gplay{background:#FFFFFF;color:#3B2A1E}
+.gplay:hover{background:#FFFFFF}
+.gtc{font-family:'DM Mono',monospace;font-size:13px;margin-left:6px;color:rgba(255,255,255,.78);white-space:nowrap}
+.gtc b{color:#FFFFFF;font-weight:500}
+.gchip{font-family:'DM Mono',monospace;font-size:11px;color:#FFFFFF;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.14);margin-left:6px}
+.cpill{height:36px;width:210px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:rgba(255,255,255,.88);font-size:13px;text-align:left}
+.cpill:hover{background:rgba(255,255,255,.2)}
+.cpill kbd{margin-left:auto;font-family:'DM Mono',monospace;font-size:10px;color:#FFFFFF;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:1px 6px}
+.cpanel{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);width:72%;max-width:640px;border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:10px;background:rgba(45,30,18,.42)}
+.cp-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ty{height:28px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:rgba(255,255,255,.88);font-size:12px}
+.ty[aria-pressed="true"]{background:#FFFFFF;color:#3B2A1E;border-color:#FFFFFF}
+.cp-shapes{font-family:'DM Mono',monospace;font-size:11px;color:#FBE3AE;display:flex;align-items:center;gap:6px}
+.cp-shapes::before{content:"";width:8px;height:8px;border-radius:4px;background:#F2B33D}
+.cp-in{width:100%;resize:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:16px;color:#FFFFFF;font-size:14px;line-height:1.5;padding:10px 14px;outline:none}
+.cp-actions{display:flex;align-items:center;gap:8px}
+.cp-hint{font-size:11px;color:rgba(255,255,255,.78)}
+.cp-cancel{height:34px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:#FFFFFF;font-size:13px}
+.cp-send{height:34px;padding:0 16px;border-radius:999px;border:0;background:#2B7A72;color:#FFFFFF;font-weight:600;font-size:13px;box-shadow:0 6px 16px rgba(43,122,114,.4)}
+
+/* timeline glued under the video */
+.timeline{padding:10px 4px 4px}
+.ruler{height:14px;margin-bottom:6px;font-family:'DM Mono',monospace;font-size:10px;color:#7A6552;display:flex;justify-content:space-between}
+.tl{position:relative;background-image:repeating-linear-gradient(90deg,rgba(43,122,114,.12) 0 1px,transparent 1px 16.666%)}
+.strip{height:38px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;border-radius:8px;overflow:hidden}
+.strip i{background:#163056}.strip i:nth-child(odd){background:#12284A}.strip i:nth-child(n+10){background:#3B3020}
+.lane{position:relative;height:24px;margin-top:6px;border-radius:8px;border:1px dashed rgba(43,122,114,.3)}
+.band{position:absolute;top:3px;bottom:3px;border-radius:999px;background:#F6DFD0;border:1.5px solid #C8653F;color:#9A4527;font-size:10px;font-weight:600;display:flex;align-items:center;padding-left:8px;font-family:'DM Mono',monospace}
+.pin{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:8px 8px 8px 2px;background:#D9971E}
+.pin.sel{box-shadow:0 0 0 2px #FFFFFF,0 0 0 4px #D9971E}
+.pin.fixed{background:#FFFFFF;border:2px solid #2B7A72;border-radius:8px}
+.ph{position:absolute;top:-20px;bottom:-4px;width:2px;margin-left:-1px;background:#2B7A72}
+.ph::before{content:"";position:absolute;top:-6px;left:-5px;width:12px;height:10px;border-radius:3px 3px 6px 6px;background:#2B7A72}
+
+/* notes */
+.switch{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:999px;border:0;background:rgba(255,255,255,.7);font-size:12px;color:#3B2A1E}
+.knob{width:26px;height:15px;border-radius:8px;background:#D8C8AE;position:relative;flex:none}
+.knob::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:6px;background:#FFFFFF}
+.switch[aria-pressed="true"] .knob{background:#2B7A72}
+.switch[aria-pressed="true"] .knob::after{left:13px}
+.filters{display:flex;gap:2px;margin:0 16px 8px;padding:3px;background:rgba(255,255,255,.6);border-radius:999px;align-self:flex-start}
+.seg{height:28px;padding:0 10px;border-radius:999px;border:0;background:transparent;color:#7A6552;font-size:12px}
+.seg[aria-pressed="true"]{background:#FFFFFF;color:#3B2A1E;box-shadow:0 1px 3px rgba(90,60,30,.15)}
+.list{flex:1;min-height:0;overflow:auto;padding:4px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.card{border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.78);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.card.sel{border-color:#8FC2B8;background:#FFFFFF}
+.card.done{opacity:.72}
+.card.done .c-text{text-decoration:line-through}
+.c-top{display:flex;align-items:center;gap:8px}
+.badge{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
+.b-frame{background:#F7E3B5;color:#8A5A00}
+.b-range{background:#F6DFD0;color:#9A4527}
+.b-video{background:#F4EBDA;color:#7A6552}
+.when{font-family:'DM Mono',monospace;font-size:12px;color:#7A6552}
+.st{font-size:12px;font-weight:500}
+.st-open{color:#8A5A00}
+.st-fixed{color:#22655E}
+.c-text{margin:0;font-size:13.5px;line-height:1.45}
+.c-meta{margin:0;font-size:12px;color:#7A6552}
+.c-agent{margin:0;font-size:12px;line-height:1.4;padding:7px 10px;border-radius:10px;background:#DCEBE6;color:#9A4527}
+
+/* ---- retro: 70s stripes, soft serif, agent footer ---- */
+.app::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;z-index:2;background:linear-gradient(180deg,#2B7A72 0 3px,#F2B33D 3px 6px,#C8653F 6px 9px)}
+.top{margin-top:6px}
+.name{font-family:'Fraunces',serif;font-style:italic;font-weight:800;font-size:21px;letter-spacing:-.01em}
+.sec-h h2{font-family:'Fraunces',serif;font-style:italic;font-weight:700;font-size:19px}
+.logo{border-radius:50%;background:radial-gradient(circle,#F2B33D 0 30%,#2B7A72 32%)}
+.c-agent{background:#DCEBE6;color:#1F5A54}
+.nfoot{flex:none;padding:12px 14px 14px;border-top:1px solid rgba(255,255,255,.7);display:flex;flex-direction:column;gap:10px;background:rgba(255,255,255,.28)}
+.nf-sum{display:flex;align-items:center;gap:6px;font-size:12px;color:#7A6552}
+.nf-sum b{color:#3B2A1E;font-weight:600}
+.nf-wait{margin-left:auto;display:flex;align-items:center;gap:6px;font-family:'DM Mono',monospace;font-size:11px}
+.dot{width:8px;height:8px;border-radius:4px;background:#3E9A5B;box-shadow:0 0 0 3px rgba(62,154,91,.22)}
+.send.wide{width:100%;height:48px;justify-content:center;padding:0 8px 0 18px;position:relative}
+.send.wide .sendn{position:absolute;right:8px;top:10px}
+.send.wide kbd{font-family:'DM Mono',monospace;font-size:10px;opacity:.75;margin-left:2px}
+
+/* ---- screen 2 extras ---- */
+.banner{flex:none;flex-direction:row;align-items:center;gap:10px;margin:0 20px 12px;padding:8px 8px 8px 10px;border-radius:999px;font-size:13px}
+.banner b{font-weight:600}
+.bn-ic{width:28px;height:28px;border-radius:14px;background:#2B7A72;color:#FFFFFF;display:flex;align-items:center;justify-content:center;flex:none;font-size:15px}
+.bn-x{height:30px;padding:0 14px;border-radius:999px;border:0;background:rgba(255,255,255,.75);font-size:12px;flex:none}
+.vchip{position:absolute;left:12px;top:12px;padding:5px 11px;border-radius:999px;font-family:'DM Mono',monospace;font-size:11px}
+.qtags{display:flex;gap:6px;flex-wrap:wrap}
+.qt{height:26px;padding:0 10px;border-radius:999px;border:1px dashed rgba(255,255,255,.45);background:transparent;color:rgba(255,255,255,.9);font-size:11px}
+.qt[aria-pressed="true"]{background:#F2B33D;border:1px solid #F2B33D;color:#3B2A1E}
+.cutm{position:absolute;top:2px;transform:translateX(-50%);font-family:'DM Mono',monospace;font-size:10px;font-weight:600;color:#9A4527;background:#F6DFD0;border:1px dashed #C8653F;padding:1px 7px;border-radius:999px;white-space:nowrap;z-index:1}
+.band.new{border-style:dashed;background:rgba(246,223,208,.75)}
+.moved{display:inline-block;font-family:'DM Mono',monospace;font-size:11px;color:#22655E;background:#DCEBE6;border-radius:999px;padding:2px 8px}
+.rlabel{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#7A6552;margin-top:4px}
+.mini-row{display:flex;gap:6px}
+.mini{height:28px;padding:0 12px;border-radius:999px;border:1px solid rgba(59,42,30,.15);background:rgba(255,255,255,.85);font-size:12px}
+.mini.ok{background:#2B7A72;border-color:#2B7A72;color:#FFFFFF}
+</style>
+</helmet>
+<div class="app">
+  <div class="ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
+
+  <header class="top">
+    <div class="brand">
+      <span class="logo"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l13 8-13 8z" fill="#FFFFFF"></path></svg></span>
+      <span class="name">NotVid</span>
+      <span class="path">~/videos/my-promo</span>
+    </div>
+    <span></span>
+    <div class="top-r">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+      Autosaved to notvid.json
+    </div>
+  </header>
+  <div class="banner pnl" role="status"><span class="bn-ic" aria-hidden="true">↻</span><span><b>intro.mp4 changed on disk.</b> Loaded v4 (24.00 s → 19.00 s). The agent marked 3 notes fixed and reported a 5 s cut, so open notes moved to match.</span><span class="grow"></span><button class="bn-x">Got it</button></div>
+
+  <div class="body">
+    <aside class="pnl videos" aria-label="Videos in this folder">
+      <div class="sec-h"><h2>Videos</h2><span class="sec-c">4</span></div>
+      <nav class="vlist">
+        <button class="vid" aria-current="true"><span class="th th1"></span><span class="vmeta"><span class="vname">intro.mp4</span><span class="vsub">v4 · 0:19 · updated just now</span></span><span class="cnt">2</span></button>
+        <button class="vid" aria-current="false"><span class="th th2"></span><span class="vmeta"><span class="vname">variant-b.mp4</span><span class="vsub">v1 · 0:22 · 16:9</span></span><span class="cnt">2</span></button>
+        <button class="vid" aria-current="false"><span class="th th-v"></span><span class="vmeta"><span class="vname">reel.mp4</span><span class="vsub">v2 · 0:15 · 9:16</span></span><span class="cnt">3</span></button>
+        <button class="vid" aria-current="false"><span class="th th3"></span><span class="vmeta"><span class="vname">outro.mov</span><span class="vsub">v1 · 0:08 · ProRes</span></span><span class="cnt cnt0">✓</span></button>
+      </nav>
+      <div class="watch"><span class="led"></span>Watching folder</div>
+    </aside>
+
+    <main class="center">
+      <div class="pnl player">
+        <div class="stage">
+          <div class="f-logo"><span class="f-mark"></span><span class="f-brand">Lumen</span></div>
+          <div class="f-h">Ship your cut faster.</div>
+          <div class="f-s">Review every frame. Fix it in one pass.</div>
+          <span class="vchip glass">v4 · 1920×1080 · 30 fps</span>
+
+          <div class="tools glass" role="toolbar" aria-label="Drawing tools">
+            <sc-for list="{{ tools }}" as="tool" hint-placeholder-count="5">
+              <button class="tool" aria-label="{{ tool.label }}" title="{{ tool.label }}" aria-pressed="{{ tool.on }}" onClick="{{ tool.pick }}">
+                <sc-if value="{{ tool.isSelect }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z"></path></svg></sc-if>
+                <sc-if value="{{ tool.isPen }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-1 4-6 7-6s2 5 5 5 4-4 6-5"></path></svg></sc-if>
+                <sc-if value="{{ tool.isCircle }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg></sc-if>
+                <sc-if value="{{ tool.isRect }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5"></rect></svg></sc-if>
+                <sc-if value="{{ tool.isArrow }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L19 5"></path><path d="M9 5h10v10"></path></svg></sc-if>
+              </button>
+            </sc-for>
+            <span class="tsep"></span>
+            <button class="tool" aria-label="Undo" title="Undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h11a5 5 0 010 10h-3"></path></svg></button>
+          </div>
+
+          <sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+            <div class="cpanel glass" role="dialog" aria-label="New comment">
+              <div class="cp-top">
+                <sc-for list="{{ types }}" as="ty" hint-placeholder-count="3">
+                  <button class="ty" aria-pressed="{{ ty.on }}" onClick="{{ ty.pick }}">{{ ty.label }}</button>
+                </sc-for>
+                <span class="grow"></span>
+                <span class="cp-shapes">{{ shapesLabel }}</span>
+              </div>
+              <div class="qtags" aria-label="Quick tags"><button class="qt">Cut</button><button class="qt" aria-pressed="true">Speed up</button><button class="qt">Slow down</button><button class="qt">Land on the beat</button></div>
+              <label class="sr" for="cmt">Comment</label>
+              <textarea id="cmt" class="cp-in" rows="3" placeholder="What should change here?">The button pops in too slowly. It should land on the beat.</textarea>
+              <div class="cp-actions">
+                <span class="cp-hint">⌘↵ send · Esc close</span>
+                <span class="grow"></span>
+                <button class="cp-cancel" onClick="{{ close }}">Cancel</button>
+                <button class="cp-send" onClick="{{ close }}">Comment</button>
+              </div>
+            </div>
+          </sc-if>
+
+          <div class="gbar glass">
+            <button class="gbtn" aria-label="Previous frame"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14"></path><path d="M18 5l-9 7 9 7z"></path></svg></button>
+            <button class="gbtn gplay" aria-label="Play"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button>
+            <button class="gbtn" aria-label="Next frame"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14"></path><path d="M6 5l9 7-9 7z"></path></svg></button>
+            <span class="gtc"><b>00:14.20</b> / 00:19.00</span>
+            <span class="gchip">f 426</span>
+            <span class="grow"></span>
+            <sc-if value="{{ closed }}" hint-placeholder-val="{{ true }}">
+              <button class="cpill" onClick="{{ openIt }}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"></path></svg>
+                Comment…
+                <kbd>C</kbd>
+              </button>
+            </sc-if>
+          </div>
+        </div>
+
+        <section class="timeline" aria-label="Timeline">
+          <div class="ruler"><span>0s</span><span>4</span><span>8</span><span>12</span><span>16</span><span>19s</span></div>
+          <div class="tl">
+            <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="lane">
+              <span class="cutm" style="left: 26.32%" title="v3 had 5 s more here (5.00–10.00), cut by the agent">✂ −5 s</span>
+              <sc-if value="{{ showResolved }}" hint-placeholder-val="{{ true }}"><span class="pin fixed" style="left: 10.53%"></span><span class="pin fixed" style="left: 38.95%"></span></sc-if>
+              <span class="pin" style="left: 69.47%"></span>
+              <div class="band new" style="left: 74.74%; width: 9.47%">new</div>
+            </div>
+            <div class="ph" style="left: 74.74%"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <aside class="pnl notes" aria-label="Notes">
+      <div class="sec-h">
+        <h2>Notes</h2><span class="sec-c">intro.mp4 · v4</span>
+        <span class="grow"></span>
+        <button class="switch" aria-pressed="{{ showResolved }}" onClick="{{ toggleResolved }}"><span class="knob"></span>Resolved</button>
+      </div>
+      <div class="filters"><button class="seg" aria-pressed="true">Open 2</button><button class="seg" aria-pressed="false">Frame 1</button><button class="seg" aria-pressed="false">Range 0</button><button class="seg" aria-pressed="false">Video 1</button></div>
+      <div class="list">
+        <article class="card sel"><div class="c-top"><span class="badge b-frame">Frame</span><span class="when">00:13.20 · f 396</span><span class="grow"></span><span class="st st-open">Open</span></div><p class="c-text">Logo is too close to the edge. Give it a safe margin.</p><p class="c-meta"><span class="moved" title="Written on v3 at 00:18.20. Moved −5 s using the agent's time map.">−5 s · was 00:18.20</span></p></article>
+        <article class="card"><div class="c-top"><span class="badge b-video">Video</span><span class="when">Whole video</span><span class="grow"></span><span class="st st-open">Open</span></div><p class="c-text">Music is too loud under the voiceover.</p></article>
+        <sc-if value="{{ showResolved }}" hint-placeholder-val="{{ true }}">
+          <div class="rlabel">Resolved in v4 · 3</div>
+          <article class="card done"><div class="c-top"><span class="badge b-range">Range</span><span class="when">00:05.00 → 00:10.00 · v3</span><span class="grow"></span><span class="st st-fixed">✓ Fixed</span></div><p class="c-text">Nothing happens here. Cut it.</p><p class="c-agent">Agent: cut 5.00–10.00, the video is now 19 s.</p><div class="mini-row"><button class="mini">Reopen</button><button class="mini ok">Looks good</button></div></article>
+          <article class="card done"><div class="c-top"><span class="badge b-frame">Frame</span><span class="when">00:12.40 · f 372 · v3</span><span class="grow"></span><span class="st st-fixed">✓ Fixed</span></div><p class="c-text">This bounce on the headline feels cheap. A short fade is enough.</p><p class="c-agent">Agent: replaced the bounce with an 8-frame fade.</p><div class="mini-row"><button class="mini">Reopen</button><button class="mini ok">Looks good</button></div></article>
+          <article class="card done"><div class="c-top"><span class="badge b-frame">Frame</span><span class="when">00:02.00 · v3</span><span class="grow"></span><span class="st st-fixed">✓ Fixed</span></div><p class="c-text">Title appears before the voice says it.</p><p class="c-agent">Agent: delayed the title by 12 frames.</p><div class="mini-row"><button class="mini">Reopen</button><button class="mini ok">Looks good</button></div></article>
+        </sc-if>
+      </div>
+      <div class="nfoot">
+        <div class="nf-sum"><b>7 open</b> in 3 videos<span class="nf-wait"><span class="dot"></span>Claude Code is waiting</span></div>
+        <button class="send wide">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4z"></path></svg>
+          Send to agent <kbd>⌘↵</kbd><span class="sendn">7</span>
+        </button>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startOpen":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: null, tool: 'circle', type: 'range', showResolved: true };
+  }
+  renderVals() {
+    const s = this.state;
+    const open = s.open === null ? !!(this.props.startOpen ?? false) : s.open;
+    const toolDefs = [
+      { id: 'select', label: 'Select (V)' },
+      { id: 'pen', label: 'Pen (P)' },
+      { id: 'circle', label: 'Circle (O)' },
+      { id: 'rect', label: 'Rectangle (M)' },
+      { id: 'arrow', label: 'Arrow (A)' }
+    ];
+    const tools = toolDefs.map((t) => ({
+      label: t.label,
+      on: s.tool === t.id,
+      isSelect: t.id === 'select', isPen: t.id === 'pen', isCircle: t.id === 'circle', isRect: t.id === 'rect', isArrow: t.id === 'arrow',
+      pick: () => this.setState({ tool: t.id })
+    }));
+    const typeDefs = [
+      { id: 'frame', label: 'Frame · f 426' },
+      { id: 'range', label: 'Range · 14.20 → 16.00' },
+      { id: 'video', label: 'Whole video' }
+    ];
+    const types = typeDefs.map((t) => ({ label: t.label, on: s.type === t.id, pick: () => this.setState({ type: t.id }) }));
+    return {
+      open,
+      closed: !open,
+      openIt: () => this.setState({ open: true }),
+      close: () => this.setState({ open: false }),
+      tools,
+      types,
+      shapesLabel: s.type === 'frame' ? '1 shape attached' : 'no shapes',
+      showResolved: s.showResolved,
+      toggleResolved: () => this.setState({ showResolved: !s.showResolved })
+    };
+  }
+}
+</script>
+</body>
+</html>

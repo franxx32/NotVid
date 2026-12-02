@@ -1,0 +1,37 @@
+/* The middle column: banners and the player card (app/ReviewScreen.tsx, app/Banners.tsx). */
+.center {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: 12.5px;
+}
+.banner.warn {
+  background: color-mix(in srgb, var(--range) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--range) 35%, transparent);
+  padding: 8px 14px;
+}
+.banner code {
+  font-size: 12px;
+  background: var(--hover);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.player-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}

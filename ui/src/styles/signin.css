@@ -1,0 +1,32 @@
+/* The sign-in screen (app/SignInScreen.tsx). */
+.signin {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.signin-card {
+  max-width: 440px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+.signin-card h1 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.signin-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.signin-card code {
+  font-family: "DM Mono", monospace;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}

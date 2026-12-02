@@ -1,0 +1,22 @@
+/* Narrow windows: stack the notes under the player. Loaded last so it wins. */
+@media (max-width: 1100px) {
+  body {
+    overflow: auto;
+  }
+  .app {
+    height: auto;
+    min-height: 100%;
+  }
+  .cols {
+    grid-template-columns: 1fr;
+  }
+  .videos {
+    max-height: 220px;
+  }
+  .player-card {
+    min-height: 70vh;
+  }
+  .notes {
+    max-height: 80vh;
+  }
+}
