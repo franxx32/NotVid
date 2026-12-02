@@ -1,0 +1,21 @@
+{
+  "name": "notvid",
+  "version": "0.0.0-set-by-build-npm",
+  "description": "Review AI-made videos and send frame-accurate notes back to your coding agent",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/franxx32/NotVid.git"
+  },
+  "homepage": "https://github.com/franxx32/NotVid#readme",
+  "bugs": "https://github.com/franxx32/NotVid/issues",
+  "keywords": ["video", "review", "ai", "agent", "claude-code", "remotion", "hyperframes", "cli"],
+  "bin": {
+    "notvid": "bin/notvid.js"
+  },
+  "files": ["bin"],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {}
+}

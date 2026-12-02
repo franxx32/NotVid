@@ -12,13 +12,21 @@ You press **Send to agent**. The agent reads the notes from the terminal, fixes 
 
 Notes are saved in `notvid.json` next to your videos, so they're easy for agents (and people) to read.
 
-> Status: early (0.1). Built from source for now; npm packages are planned.
+> Status: early (0.1).
 
-## Build
+## Install
 
-You need [Rust](https://rustup.rs) (stable), [Node.js](https://nodejs.org) 22 or newer, and `ffprobe` (part of [ffmpeg](https://ffmpeg.org)) on your `PATH`.
+```bash
+npx notvid
+```
 
-The review page is built first, because it is embedded in the binary:
+That's all: npm downloads the right binary for your computer (macOS, Linux or Windows; arm64 or x64), so you don't need Rust. You need [Node.js](https://nodejs.org) 18 or newer, and `ffprobe` (part of [ffmpeg](https://ffmpeg.org)) on your `PATH`. Without ffprobe, NotVid can't read frame rates and sizes.
+
+Or download a binary from [Releases](https://github.com/franxx32/NotVid/releases).
+
+## Build from source
+
+You need [Rust](https://rustup.rs) (stable) and Node.js 22 or newer. The review page is built first, because it is embedded in the binary:
 
 ```bash
 cd ui && npm ci && npm run build && cd ..
@@ -40,7 +48,9 @@ notvid path/to/videos
 
 It prints a link and opens it in your browser. The page only works from that link, so other websites can't read your videos or notes.
 
-For agents:
+For coding agents (Claude Code, Codex, Cursor…): the full instructions are in **[docs/agent-guide.md](docs/agent-guide.md)**, and `npx notvid guide` prints the same guide. For Claude Code there's a ready-made skill in [skills/notvid/](skills/notvid/SKILL.md): copy that folder into `~/.claude/skills/`.
+
+The commands:
 
 | Command | What it does |
 |---|---|
@@ -49,7 +59,7 @@ For agents:
 | `notvid resolve <id> "<what changed>"` | Mark a note fixed |
 | `notvid retime <file> --cut 5.00-10.00` | Before re-rendering, say what timing changed (`--cut`, `--insert AT:LENGTH`, `--speed START-END:FACTOR`), so notes land on the right moment |
 
-Run `notvid --help` for everything.
+Run `notvid --help` for everything. Agents should never run plain `notvid` (it keeps running until Ctrl-C); `review --wait` returns when the notes arrive.
 
 ## Develop
 
@@ -79,8 +89,19 @@ cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo te
 cd ui && npm run typecheck
 ```
 
+## Release
+
+Set the version in `Cargo.toml`, commit, then push a matching tag:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+GitHub Actions builds binaries for six platforms, makes a GitHub Release with them, and publishes `notvid` to npm. Publishing needs a repository secret `NPM_TOKEN`.
+
 ## Docs
 
+- [docs/agent-guide.md](docs/agent-guide.md): for coding agents: install, the review loop, reading notes, rules
 - [docs/reading-the-code.md](docs/reading-the-code.md): how the code is organised and where to start reading, with the Rust idioms explained
 - [docs/architecture.md](docs/architecture.md): how it works: review loop, CLI, `notvid.json`, time remapping, security
 - [docs/problems.md](docs/problems.md): who it's for, and the decisions log

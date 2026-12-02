@@ -1,5 +1,6 @@
 //! One file per command. Each has a `run` function that returns the exit code.
 
+pub mod guide;
 pub mod list;
 pub mod open;
 pub mod resolve;

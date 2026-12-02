@@ -9,6 +9,7 @@ use std::path::PathBuf;
     name = "notvid",
     version,
     about = "Review AI-made videos and send frame-accurate notes back to your coding agent",
+    after_help = "Coding agents: run `notvid guide` to learn the review loop.",
     args_conflicts_with_subcommands = true
 )]
 pub struct Cli {
@@ -85,4 +86,6 @@ pub enum Command {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
+    /// Print the guide for coding agents: installing NotVid and the review loop
+    Guide,
 }

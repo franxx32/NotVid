@@ -58,6 +58,7 @@ notvid list [--all] [--json]              print open notes (--all: fixed ones to
 notvid resolve <id> "<message>"           mark a note fixed, with what was done
 notvid retime <file> --cut 5.00-10.00     report a timing change for the next render
               --insert 12.00:2.50 | --speed 3.00-6.00:1.5
+notvid guide                              print the guide for coding agents (docs/agent-guide.md, built in)
 ```
 
 Planned for 0.3: `notvid mcp` (run as an MCP server over stdio) and `notvid setup` (check or download ffmpeg).
@@ -193,10 +194,12 @@ The app and the agent can write `notvid.json` at the same time. To keep it safe:
 
 ## Distribution
 
-- **npm:** the `notvid` package has optionalDependencies on six platform packages: `@notvid/darwin-arm64`, `darwin-x64`, `win32-x64`, `win32-arm64`, `linux-x64`, `linux-arm64`. This is the esbuild/Biome pattern: npm installs only the matching binary, so `npx notvid` needs no Rust.
-- **Builds:** GitHub Actions runs `npm run build` in `ui/` (the page is embedded in the binary), then `cargo build --release` for each target.
-- **Not bundled:** ffmpeg (size and licensing).
-- **Also:** `cargo install notvid`. A Homebrew tap can come later.
+- **npm:** the `notvid` package is a small Node launcher (`npm/notvid/bin/notvid.js`). It has optionalDependencies on six platform packages: `notvid-darwin-arm64`, `notvid-darwin-x64`, `notvid-linux-x64`, `notvid-linux-arm64`, `notvid-win32-x64`, `notvid-win32-arm64`. Each one declares its `os` and `cpu`, so npm installs only the matching binary, and `npx notvid` needs no Rust. This is the esbuild/Biome pattern. The launcher runs the binary in the same terminal and passes its exit code on.
+- **Linux builds are static (musl),** so one binary runs on any distro.
+- **Releases:** pushing a tag `vX.Y.Z` that matches `Cargo.toml` runs `.github/workflows/release.yml`. It builds the page once (it is embedded in the binary), builds the six binaries, attaches `.tar.gz` / `.zip` archives to a GitHub Release, and publishes the npm packages (needs the `NPM_TOKEN` secret). `scripts/build-npm.mjs` makes the packages; the version always comes from `Cargo.toml`.
+- **Size:** about 3 MB per binary (release profile: LTO, one codegen unit, stripped); 1.6 MB as an npm download.
+- **Not bundled:** ffmpeg (size and licensing). `ffprobe` is found on `PATH`, in the usual Homebrew/system folders, or through `NOTVID_FFPROBE`.
+- **Later:** `cargo install` (needs the page built inside the crate first), a Homebrew tap.
 
 ## Repo layout
 
@@ -209,7 +212,7 @@ samples/                test videos for development
 docs/                   this folder
 ```
 
-Later: `npm/` (notvid + platform packages) and `schema/` (notvid.schema.json). File by file, with where to start reading: [reading-the-code.md](reading-the-code.md).
+`npm/notvid/` holds the `npx notvid` launcher; `scripts/build-npm.mjs` makes the npm packages. Later: `schema/` (notvid.schema.json). File by file, with where to start reading: [reading-the-code.md](reading-the-code.md).
 
 ## Roadmap
 
@@ -218,7 +221,7 @@ Later: `npm/` (notvid + platform packages) and `schema/` (notvid.schema.json). F
 | 0.1 | Open a folder, play MP4/MOV, frame/range/video notes, drawing, `notvid.json`, `review --wait`, `resolve` |
 | 0.2 | Versions, `retime` and time map, the "changed on disk" banner, Resolved section with Reopen and Looks good |
 | 0.3 | MCP server, ffmpeg proxy for unplayable formats |
-| 0.4 | npm packages for all platforms, CI releases |
+| 0.4 | ~~npm packages for all platforms, CI releases~~ done early, in 0.1 |
 | Later | Maybe a Tauri window (see [web-only](#web-only-for-now)); frame matching without a time map; links back to HyperFrames/Remotion composition source |
 
 ## Open questions

@@ -26,6 +26,7 @@ async fn main() -> ExitCode {
         Some(Command::Retime { file, cut, insert, speed, dir }) => {
             commands::retime::run(dir, &file, cut, insert, speed)
         }
+        Some(Command::Guide) => commands::guide::run(),
     };
     match result {
         Ok(code) => code,

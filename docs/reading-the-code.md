@@ -39,7 +39,7 @@ crates/notvid-core/src/          the rules; no HTTP, no CLI
 crates/notvid/src/               the program
   main.rs                        parse the command line, run one command
   cli.rs                         the commands and flags (clap)
-  commands/                      one file per command: open, review, list, resolve, retime
+  commands/                      one file per command: open, review, list, resolve, retime, guide
   server/
     mod.rs                       start the server, RunningServer
     state.rs                     ServerState shared by every request

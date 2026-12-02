@@ -4,6 +4,7 @@ description = "Review AI-made videos and send frame-accurate notes back to your 
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 anyhow = "1.0.105"

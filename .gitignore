@@ -7,3 +7,6 @@ node_modules/
 /samples/**/notvid.json
 /samples/*.mp4
 /samples/*.mov
+
+# npm packages built by scripts/build-npm.mjs
+/npm-dist

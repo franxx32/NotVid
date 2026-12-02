@@ -6,3 +6,10 @@ members = ["crates/notvid-core", "crates/notvid"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/franxx32/NotVid"
+
+# The binary people download: smaller and a little faster, at the cost of a slower build.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
