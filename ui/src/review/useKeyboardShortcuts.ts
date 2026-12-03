@@ -26,7 +26,7 @@ export interface ShortcutActions {
  * | C              | comment                      |
  * | V P O M A      | select, pen, circle, rect, arrow |
  * | Delete         | remove the selected shape    |
- * | Esc            | discard / back to select     |
+ * | Esc            | discard / back to the pen    |
  * | ⌘Z             | undo the last shape          |
  * | ⌘↵             | send to agent                |
  */

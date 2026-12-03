@@ -195,3 +195,40 @@
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
 }
+
+/* Volume: speaker button and a thin slider, white fill up to the level. */
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+.volume input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 72px;
+  height: 4px;
+  margin: 0 6px 0 0;
+  border-radius: 999px;
+  background: linear-gradient(to right, #fff var(--fill), rgba(255, 255, 255, 0.25) var(--fill));
+  cursor: pointer;
+}
+.volume input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+}
+.volume input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+}
+.volume input[type="range"]:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 4px;
+}

@@ -1,9 +1,12 @@
 // Small browser helpers.
 
+const NOT_TEXT_INPUTS = new Set(["range", "checkbox", "radio", "button"]);
+
 /** Is the user typing in a text field? Keyboard shortcuts stay quiet then. */
 export function isTypingIn(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable;
+  if (target instanceof HTMLInputElement) return !NOT_TEXT_INPUTS.has(target.type); // a slider or checkbox isn't typing
+  return target.tagName === "TEXTAREA" || target.isContentEditable;
 }
 
 /** Ignore the click that follows this pointer press (e.g. so it doesn't also start playback). */

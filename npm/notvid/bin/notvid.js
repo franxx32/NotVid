@@ -10,7 +10,8 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 
-const platform = `${process.platform}-${process.arch}`; // e.g. "darwin-arm64"
+// e.g. "darwin-arm64". Windows on ARM uses the x64 binary (it runs x64 programs).
+const platform = process.platform === "win32" ? "win32-x64" : `${process.platform}-${process.arch}`;
 const exe = process.platform === "win32" ? "notvid.exe" : "notvid";
 
 function findBinary() {
@@ -21,7 +22,7 @@ function findBinary() {
   } catch {
     console.error(
       `notvid: no binary for ${platform}.\n` +
-        `Supported: macOS (arm64, x64), Linux (x64, arm64), Windows (x64, arm64).\n` +
+        `Supported: macOS (arm64, x64), Linux (x64, arm64), Windows (x64; arm64 runs the x64 binary).\n` +
         `If yours is one of these, reinstall without skipping optional dependencies ` +
         `(no --no-optional / --omit=optional).`,
     );

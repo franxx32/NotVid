@@ -14,14 +14,18 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "npm-dist");
 
-/** Every platform we ship. The key is `${process.platform}-${process.arch}` in Node. */
+/**
+ * Every platform we ship. The key is `${process.platform}-${process.arch}` in Node; `cpu` lists
+ * the computers npm installs the package on.
+ * There is no win32-arm64 package: npm's spam filter blocks that name. Windows on ARM runs
+ * x64 programs, so the win32-x64 package installs there too.
+ */
 const PLATFORMS = {
-  "darwin-arm64": { os: "darwin", cpu: "arm64", target: "aarch64-apple-darwin" },
-  "darwin-x64": { os: "darwin", cpu: "x64", target: "x86_64-apple-darwin" },
-  "linux-x64": { os: "linux", cpu: "x64", target: "x86_64-unknown-linux-musl" },
-  "linux-arm64": { os: "linux", cpu: "arm64", target: "aarch64-unknown-linux-musl" },
-  "win32-x64": { os: "win32", cpu: "x64", target: "x86_64-pc-windows-msvc" },
-  "win32-arm64": { os: "win32", cpu: "arm64", target: "aarch64-pc-windows-msvc" },
+  "darwin-arm64": { os: "darwin", cpu: ["arm64"], target: "aarch64-apple-darwin" },
+  "darwin-x64": { os: "darwin", cpu: ["x64"], target: "x86_64-apple-darwin" },
+  "linux-x64": { os: "linux", cpu: ["x64"], target: "x86_64-unknown-linux-musl" },
+  "linux-arm64": { os: "linux", cpu: ["arm64"], target: "aarch64-unknown-linux-musl" },
+  "win32-x64": { os: "win32", cpu: ["x64", "arm64"], target: "x86_64-pc-windows-msvc" },
 };
 
 const main = JSON.parse(readFileSync(join(ROOT, "npm/notvid/package.json"), "utf8"));
@@ -54,7 +58,7 @@ function buildPlatformPackage(name, binary) {
     license: main.license,
     repository: main.repository,
     os: [platform.os],
-    cpu: [platform.cpu],
+    cpu: platform.cpu,
     files: ["bin"],
     preferUnplugged: true, // Yarn PnP: keep it as a real file so it can be run
   });

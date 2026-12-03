@@ -97,7 +97,7 @@ Set the version in `Cargo.toml`, commit, then push a matching tag:
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
-GitHub Actions builds binaries for six platforms, makes a GitHub Release with them, and publishes `notvid` to npm. Publishing needs a repository secret `NPM_TOKEN`.
+GitHub Actions builds binaries for five platforms (Windows on ARM uses the x64 one), makes a GitHub Release with them, and publishes `notvid` to npm. Publishing needs a repository secret `NPM_TOKEN`.
 
 ## Docs
 

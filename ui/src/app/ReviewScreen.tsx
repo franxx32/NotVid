@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Shape } from "../api/types";
 import type { useServerState } from "../api/useServerState";
-import type { Tool } from "../drawing/tools";
+import { DEFAULT_TOOL, type Tool } from "../drawing/tools";
 import { frameAt } from "../model/frames";
 import { countMovedNotes, cutsIn, isOpen, openNoteCount, placeNotes, savedShapesOn } from "../model/notes";
 import { type NoteFilter, NotesPanel } from "../notes/NotesPanel";
@@ -58,7 +58,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
 
   // ---------- what you're doing ----------
   const draft = useDraft();
-  const [tool, setTool] = useState<Tool>("select");
+  const [tool, setTool] = useState<Tool>(DEFAULT_TOOL);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [showResolved, setShowResolved] = useSavedFlag("resolved");
@@ -84,7 +84,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     seek: playback.seek,
     setActiveNote: setActiveNoteId,
     showToast,
-    onSaved: () => setTool("select"),
+    onSaved: () => setTool(DEFAULT_TOOL),
   });
 
   // ---------- notes on this version ----------
@@ -107,11 +107,10 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     if (next !== "select") playback.pause(); // you draw on a still frame
   }
 
-  /** A new shape: select it, go back to the select tool (so you can move it), open the comment box. */
+  /** A new shape: select it and open the comment box. The tool stays, so you can draw more (V moves shapes). */
   function onDraw(shape: Shape, onFrame: number) {
     if (!canComment) return;
     draft.addShape(shape, onFrame);
-    setTool("select");
   }
 
   /** "Comment…" or C: a frame note, or a range note if a range is picked and nothing is drawn. */
@@ -135,10 +134,10 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     if (canComment) draft.openComment("range");
   }
 
-  /** Esc: drop the draft, else put the tool back, else unselect the note. */
+  /** Esc: drop the draft, else put the tool back to the pen, else unselect the note. */
   function escape() {
     if (draft.isPending) draft.discard();
-    else if (tool !== "select") setTool("select");
+    else if (tool !== DEFAULT_TOOL) setTool(DEFAULT_TOOL);
     else setActiveNoteId(null);
   }
 

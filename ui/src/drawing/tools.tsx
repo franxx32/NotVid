@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 export type Tool = "select" | "pen" | "circle" | "rect" | "arrow";
 export type DrawingTool = Exclude<Tool, "select">;
 
+/** The tool you start with, and go back to after saving a note or pressing Esc: highlight right away. */
+export const DEFAULT_TOOL: Tool = "pen";
+
 /** The single highlighter colour for drawings, and its stroke width in screen pixels. */
 export const MARK_COLOR = "#F2B33D";
 export const STROKE_WIDTH = 6;

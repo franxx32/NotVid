@@ -45,7 +45,7 @@ export function FloatingComposer({ draft, frame, fps, shapeBox, stage, saving, o
         focusKey={draft.shapesFrame}
       />
       <div className="composer-foot">
-        <span className="hint">Drag to move</span>
+        <span className="hint">Press V to move it</span>
         <span className="grow" />
         <button className="ghost small" onClick={draft.discard} title="Remove the drawing and close">
           Discard

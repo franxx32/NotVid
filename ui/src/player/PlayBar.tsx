@@ -1,4 +1,5 @@
 import { timecode } from "../shared/format";
+import type { useVolume } from "./useVolume";
 
 interface Props {
   playing: boolean;
@@ -9,12 +10,13 @@ interface Props {
   showCommentButton: boolean;
   commentLabel: string;
   canComment: boolean;
+  volume: ReturnType<typeof useVolume>;
   onStep: (frames: number) => void;
   onTogglePlay: () => void;
   onComment: () => void;
 }
 
-/** Glass bar at the bottom of the video: step, play, time, frame number, and "Comment…". */
+/** Glass bar at the bottom of the video: step, play, volume, time, frame number, and "Comment…". */
 export function PlayBar(p: Props) {
   return (
     <div className="glass playbar">
@@ -31,6 +33,7 @@ export function PlayBar(p: Props) {
           <path d="M9 6l6 6-6 6" />
         </svg>
       </button>
+      <Volume {...p.volume} />
       <span className="timecode mono">
         {timecode(p.time)} <span className="dim">/ {timecode(p.duration)}</span>
       </span>
@@ -41,6 +44,34 @@ export function PlayBar(p: Props) {
           <kbd>C</kbd>
         </button>
       )}
+    </div>
+  );
+}
+
+/** Speaker button (mute) and a volume slider. */
+function Volume({ volume, silent, setVolume, toggleMute }: ReturnType<typeof useVolume>) {
+  const shown = silent ? 0 : volume;
+  return (
+    <div className="volume">
+      <button className="icon" title={silent ? "Unmute" : "Mute"} onClick={toggleMute}>
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" className="solid" />
+          {silent ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d={volume > 0.5 ? "M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" : "M15.5 9a4 4 0 0 1 0 6"} />}
+        </svg>
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={shown}
+        aria-label="Volume"
+        title={`Volume ${Math.round(shown * 100)}%`}
+        style={{ "--fill": `${shown * 100}%` } as React.CSSProperties}
+        onChange={(event) => setVolume(Number(event.target.value))}
+        // Keep arrow keys for frame stepping, not the slider.
+        onKeyDown={(event) => event.key.startsWith("Arrow") && event.preventDefault()}
+      />
     </div>
   );
 }

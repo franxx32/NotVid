@@ -14,6 +14,7 @@ import { DrawingOverlay } from "./DrawingOverlay";
 import { fitFrame } from "./fitFrame";
 import { PlayBar } from "./PlayBar";
 import { ToolBar } from "./ToolBar";
+import { useVolume } from "./useVolume";
 
 interface Props {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -51,6 +52,7 @@ export function Player(p: Props) {
   const frameBox = fitFrame(stage.width, stage.height, aspect);
   const frame = frameAt(p.time, p.fps);
   const hasVideo = !!p.src && !p.missing;
+  const volume = useVolume(p.videoRef, hasVideo ? p.src : null);
 
   // The draft's shapes show only on the frame they were drawn on.
   const onDraftFrame = draft.shapesFrame === null || draft.shapesFrame === frame;
@@ -99,6 +101,7 @@ export function Player(p: Props) {
           visibleShapes={visibleShapes}
           savedShapes={p.savedShapes}
           onDraw={p.onDraw}
+          onTap={p.onTogglePlay}
         />
       )}
 
@@ -136,6 +139,7 @@ export function Player(p: Props) {
           showCommentButton={!floatsBesideShape}
           commentLabel={commentButtonLabel(visibleShapes.length)}
           canComment={p.canComment}
+          volume={volume}
           onStep={p.onStep}
           onTogglePlay={p.onTogglePlay}
           onComment={p.onOpenComment}
