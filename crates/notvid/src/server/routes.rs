@@ -21,6 +21,7 @@ pub fn router(state: ServerState) -> Router {
         .route("/api/notes", post(api::create_note))
         .route("/api/notes/{id}", patch(api::update_note).delete(api::delete_note))
         .route("/api/submit", post(api::submit))
+        .route("/api/done", post(api::done))
         // Long-lived connections (server-sent events)
         .route("/api/events", get(live::page_events))
         .route("/api/agent", get(live::agent_lease))

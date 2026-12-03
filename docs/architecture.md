@@ -37,6 +37,7 @@ The review UI is a web page in your own browser; there is no native window (see 
 5. **The agent fixes and re-renders.** It reports any cuts with `notvid retime` and marks notes with `notvid resolve <id> "<what changed>"`.
 6. **The window updates.** The watcher sees the new file hash and records a new version. Open notes are moved to their new times using the time map. The window updates live and shows the "changed on disk" banner.
 7. **You close the loop.** Fixed notes show under **Resolved**, where you can **Reopen** them or click **Looks good**.
+8. **You finish.** **Done** (top right) ends the review. If an agent is waiting, its `review --wait` returns with `done: true` ("Review finished"), so it stops asking for rounds. Then NotVid stops (a plain `notvid` run exits too), and the tab says it can be closed. It reconnects by itself if NotVid starts again.
 
 ## Components
 

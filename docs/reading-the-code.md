@@ -28,7 +28,7 @@ crates/notvid-core/src/          the rules; no HTTP, no CLI
   model/                         Project, Video, Version, Note (= notvid.json)
   store.rs                       read / locked update of notvid.json
   notes.rs                       add, edit, move, resolve, delete notes
-  session.rs                     "Send to agent": submit a review
+  session.rs                     "Send to agent" and "Done": end a review round
   retime.rs                      the agent's cuts / inserts / speed changes → time map
   timemap.rs                     map times between two renders
   folder/                        scan the folder: files, new versions, note remapping
@@ -203,6 +203,7 @@ timeline/   ruler, thumbnails, range bars and their tracks, dragging
 notes/      the notes list and cards
 videos/     the video list
 send/       the "Send to agent" dialog
+done/       "Done": the confirm dialog and the finished screen
 theme/      System / Light / Dark
 shared/     small helpers: formatting, storage, element size, toast, DOM
 styles/     CSS split by area; index.css imports them in order

@@ -148,6 +148,21 @@ pub async fn submit(State(state): State<ServerState>, Json(body): Json<SubmitBod
     })))
 }
 
+/// `POST /api/done`: the reviewer is finished. A waiting agent is told the review is over
+/// (its `review --wait` returns), then NotVid stops.
+pub async fn done(State(state): State<ServerState>) -> ApiResult<Json<Value>> {
+    let agent_waiting = state.is_agent_waiting();
+    if agent_waiting {
+        change_project(&state, |project, _| {
+            session::finish(project);
+            Ok(())
+        })
+        .await?;
+    }
+    state.quit_soon();
+    Ok(Json(json!({ "agentWaiting": agent_waiting })))
+}
+
 // ---------- helpers ----------
 
 /// Change the notes under the file lock, then tell open pages to reload.

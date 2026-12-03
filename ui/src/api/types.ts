@@ -65,7 +65,7 @@ export interface Video {
 
 export interface Session {
   round: number;
-  status: "reviewing" | "submitted";
+  status: "reviewing" | "submitted" | "done";
   submittedAt?: string;
   message?: string;
 }

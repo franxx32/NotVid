@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DoneDialog, FinishedScreen } from "../done/DoneDialog";
 import type { Shape } from "../api/types";
 import type { useServerState } from "../api/useServerState";
 import { DEFAULT_TOOL, type Tool } from "../drawing/tools";
@@ -63,6 +64,14 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [showResolved, setShowResolved] = useSavedFlag("resolved");
   const [sendOpen, setSendOpen] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
+  /** Set after "Done"; cleared when NotVid starts again and the page reconnects. */
+  const [finished, setFinished] = useState<{ agentWasWaiting: boolean } | null>(null);
+  const wasConnected = useRef(connected);
+  useEffect(() => {
+    if (connected && !wasConnected.current) setFinished(null);
+    wasConnected.current = connected;
+  }, [connected]);
   const [toast, showToast] = useToast();
   /** You can't comment on an old version: its file was replaced on disk. */
   const canComment = !!src && !isOutdated;
@@ -146,7 +155,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
 
   const selectedShape = draft.selectedShape;
   useKeyboardShortcuts({
-    disabled: sendOpen,
+    disabled: sendOpen || doneOpen || finished !== null,
     fps,
     togglePlay: playback.togglePlay,
     step: playback.step,
@@ -161,9 +170,18 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   });
 
   // ---------- page ----------
+  if (finished) {
+    return (
+      <div className="app">
+        <TopBar theme={theme} onThemeChange={onThemeChange} />
+        <FinishedScreen agentWasWaiting={finished.agentWasWaiting} />
+      </div>
+    );
+  }
+
   return (
     <div className="app">
-      <TopBar dir={state?.dir} connected={connected} theme={theme} onThemeChange={onThemeChange} />
+      <TopBar dir={state?.dir} connected={connected} theme={theme} onThemeChange={onThemeChange} onDone={() => setDoneOpen(true)} />
 
       <div className="cols">
         <VideoList videos={videos} selected={current.file} onSelect={chooseVideo} />
@@ -236,6 +254,18 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
       </div>
 
       {sendOpen && project && <SendDialog project={project} agentWaiting={!!state?.agentWaiting} onClose={() => setSendOpen(false)} />}
+      {doneOpen && (
+        <DoneDialog
+          openNotes={openNoteCount(project)}
+          agentWaiting={!!state?.agentWaiting}
+          onClose={() => setDoneOpen(false)}
+          onFinished={(agentWasWaiting) => {
+            setDoneOpen(false);
+            draft.discard();
+            setFinished({ agentWasWaiting });
+          }}
+        />
+      )}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

@@ -8,10 +8,12 @@ interface Props {
   connected?: boolean;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
+  /** "Done": finish the review and stop NotVid. Left out where there's nothing to finish. */
+  onDone?: () => void;
 }
 
-/** Logo, folder path, save state and the theme switch. */
-export function TopBar({ dir, connected, theme, onThemeChange }: Props) {
+/** Logo, folder path, save state, the theme switch and "Done". */
+export function TopBar({ dir, connected, theme, onThemeChange, onDone }: Props) {
   const showStatus = connected !== undefined;
   return (
     <header className="top">
@@ -29,6 +31,11 @@ export function TopBar({ dir, connected, theme, onThemeChange }: Props) {
         </span>
       )}
       <ThemeSwitch theme={theme} onChange={onThemeChange} />
+      {onDone && (
+        <button className="soft small done-button" onClick={onDone} disabled={!connected} title="Finish the review and stop NotVid">
+          Done
+        </button>
+      )}
     </header>
   );
 }

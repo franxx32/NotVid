@@ -64,4 +64,6 @@ pub enum SessionStatus {
     Reviewing,
     /// The reviewer pressed "Send to agent".
     Submitted,
+    /// The reviewer pressed "Done": no more rounds.
+    Done,
 }

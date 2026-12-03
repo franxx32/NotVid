@@ -20,12 +20,12 @@ To pin a version in a project: `npm install --save-dev notvid`, then use `npx no
 
 ```
 1. render the video into a folder
-2. npx notvid review <folder> --wait      ← opens the browser, blocks until the person clicks "Send to agent"
+2. npx notvid review <folder> --wait      ← opens the browser, blocks until the person clicks "Send to agent" or "Done"
 3. read the notes it prints
 4. if you'll cut / insert / change speed:  npx notvid retime <file> --cut START-END   (before re-rendering)
 5. fix and re-render to the SAME file name
 6. npx notvid resolve <id> "<what you changed>"   for each note you fixed
-7. go to 2 for the next round
+7. go to 2 for the next round, until the person clicks "Done"
 ```
 
 Run every command from the folder with the videos, or pass the folder (`review`/`list` take it as an argument; `resolve` takes `--dir`; `retime` takes a path to the file).
@@ -36,9 +36,9 @@ Run every command from the folder with the videos, or pass the folder (`review`/
 npx notvid review ./out --wait --timeout 540
 ```
 
-- Opens the review page in the person's browser and waits. It prints the notes and exits when they click **Send to agent**.
-- **Never run plain `npx notvid` yourself:** it keeps the server running until Ctrl-C, so your command would never finish. `review --wait` starts the server, waits, and stops it.
-- Exit codes: `0` notes sent (printed on stdout), `3` timed out. On `3`, run the same command again to keep waiting. Nothing is lost: notes are saved as the person writes them. While you're not waiting, the page says NotVid stopped, and it reconnects by itself when you run `review` again (it doesn't open a second tab).
+- Opens the review page in the person's browser and waits. It prints the notes and exits when they click **Send to agent**, or **Done** when they're finished (see "When the person is done").
+- **Never run plain `npx notvid` yourself:** it keeps the server running until Ctrl-C (or the person clicks Done), so your command would never finish. `review --wait` starts the server, waits, and stops it.
+- Exit codes: `0` notes sent or review finished (printed on stdout), `3` timed out. On `3`, run the same command again to keep waiting. Nothing is lost: notes are saved as the person writes them. While you're not waiting, the page says NotVid stopped, and it reconnects by itself when you run `review` again (it doesn't open a second tab).
 - People take minutes to review. If your tool calls have a time limit, set `--timeout` a little under it (e.g. `540` for a 10-minute limit) and repeat on exit code 3, or run the command in the background and wait for it.
 - Add `--json` for machine-readable output (below). Add `--no-open` to not open a browser (e.g. on a remote machine); the command prints the link, and the person must open that exact link.
 - Tell the person what you're doing, e.g. "I've opened the video in NotVid. Leave notes and click Send to agent when you're done."
@@ -71,6 +71,7 @@ JSON output (`--json`):
 ```json
 {
   "round": 1,
+  "done": false,
   "message": "Keep the colours, only fix what I marked.",
   "open": 3,
   "videos": [
@@ -120,7 +121,17 @@ npx notvid resolve n4 "Made the logo 30% smaller and moved it to the top left"
 - Resolve only what you actually fixed. If you can't or won't fix a note, leave it open and tell the person why in your reply.
 - The person can reopen a note or mark it "looks good" (`accepted`).
 
-Then ask for the next round with `review --wait` again. Stop when the person sends a round with no open notes, or says it's done.
+Then ask for the next round with `review --wait` again. Stop when the person clicks **Done**, sends a round with no open notes, or says it's done.
+
+## When the person is done
+
+The person clicks **Done** (top right of the page) when they're finished. `review --wait` then exits with code `0` and prints:
+
+```
+✓ Review finished — the reviewer clicked Done. Don't ask for another review.
+```
+
+With `--json`, the report has `"done": true`. Stop the loop: don't run `review --wait` again unless the person asks. If notes are still open, they're listed after that line; they weren't sent to fix, so mention them but don't change the video for them unasked.
 
 ## Rules
 

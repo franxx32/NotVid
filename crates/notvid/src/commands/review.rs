@@ -1,5 +1,5 @@
 //! `notvid review --wait`: for agents. Opens the review, blocks until the
-//! reviewer presses "Send to agent", then prints the notes.
+//! reviewer presses "Send to agent" (or "Done"), then prints the notes.
 
 use super::open::{Launched, launch};
 use super::open_store;
@@ -29,7 +29,7 @@ pub async fn run(args: OpenArgs, json: bool, timeout_seconds: Option<u64>) -> Re
         }
     };
     eprintln!("NotVid is open at {url}");
-    eprintln!("Waiting for feedback… (the reviewer clicks \"Send to agent\")");
+    eprintln!("Waiting for feedback… (the reviewer clicks \"Send to agent\" or \"Done\")");
 
     let deadline = timeout_seconds.map(|seconds| Instant::now() + Duration::from_secs(seconds));
     loop {

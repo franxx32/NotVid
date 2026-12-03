@@ -17,8 +17,12 @@ pub async fn run(args: OpenArgs) -> Result<ExitCode> {
             eprintln!("NotVid is already open for this folder: {url}");
         }
         Launched::Started(server) => {
-            eprintln!("NotVid is open at {}  (Ctrl-C to stop)", server.sign_in_url());
-            tokio::signal::ctrl_c().await?;
+            eprintln!("NotVid is open at {}  (Ctrl-C or Done on the page to stop)", server.sign_in_url());
+            // `select!` waits for whichever comes first.
+            tokio::select! {
+                result = tokio::signal::ctrl_c() => result?,
+                _ = server.state.quit.notified() => eprintln!("NotVid stopped: the reviewer clicked Done."),
+            }
         }
     }
     Ok(ExitCode::SUCCESS)

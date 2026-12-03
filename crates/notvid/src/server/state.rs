@@ -4,7 +4,8 @@ use super::security;
 use notvid_core::Store;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use tokio::sync::broadcast;
+use std::time::Duration;
+use tokio::sync::{Notify, broadcast};
 
 /// Shared by all request handlers. Cloning it is cheap: every field is either
 /// small or an `Arc` (a shared pointer), so all clones see the same data.
@@ -25,6 +26,8 @@ pub struct ServerState {
     pub token: Arc<String>,
     /// Name of the cookie that carries the token.
     pub cookie_name: Arc<String>,
+    /// The reviewer pressed "Done": `notvid` stops when this fires.
+    pub quit: Arc<Notify>,
 }
 
 impl ServerState {
@@ -39,7 +42,18 @@ impl ServerState {
             open_pages: Arc::new(AtomicUsize::new(0)),
             port,
             token: Arc::new(token),
+            quit: Arc::new(Notify::new()),
         }
+    }
+
+    /// Stop the server in a moment, after the current response has gone out.
+    pub fn quit_soon(&self) {
+        let quit = self.quit.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            // `notify_one` is kept until someone waits, so it can't be missed.
+            quit.notify_one();
+        });
     }
 
     /// Is any agent waiting for this review? The page shows "Agent is waiting".

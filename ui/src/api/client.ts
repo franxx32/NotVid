@@ -38,6 +38,9 @@ export const api = {
 
   /** "Send to agent". */
   submit: (message: string) => request<SubmitResult>("POST", "/api/submit", { message }),
+
+  /** "Done": tells a waiting agent the review is over, then NotVid stops. */
+  done: () => request<{ agentWaiting: boolean }>("POST", "/api/done"),
 };
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {

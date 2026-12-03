@@ -29,7 +29,7 @@ Full guide: run `npx notvid guide` (once per session is enough).
    npx notvid resolve <id> "<concretely what you changed>" --dir <folder>
    ```
    Leave notes you didn't fix open, and tell the user why.
-6. Go back to step 1 until a round comes back with no open notes, or the user says it's done.
+6. Go back to step 1 until the user clicks **Done** (the output says "Review finished", JSON has `"done": true`), a round comes back with no open notes, or the user says it's done. After Done, don't ask for another review unless they ask; notes still open then weren't sent to fix.
 
 ## Rules
 

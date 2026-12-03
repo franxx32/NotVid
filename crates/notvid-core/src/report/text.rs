@@ -12,15 +12,28 @@ use std::fmt::Write;
 ///     n1   frame  00:12.40 f372         Logo too close to the edge
 ///                                       ↳ .notvid/snapshots/n1.png · rect
 /// ```
+///
+/// After "Done" it says the review is over instead, and lists any notes still open.
 pub fn report_text(report: &Report) -> String {
     let mut out = String::new();
     // `writeln!` into a String can't fail, so its result is ignored with `let _ =`.
-    let _ = writeln!(
-        out,
-        "✓ Feedback received — {} in {}",
-        plural(report.open, "open note"),
-        plural(report.videos.len(), "video")
-    );
+    if report.done {
+        let _ = writeln!(out, "✓ Review finished — the reviewer clicked Done. Don't ask for another review.");
+        if report.open > 0 {
+            let _ = writeln!(
+                out,
+                "  {} left open: mention them, but they weren't sent to fix.",
+                plural(report.open, "note")
+            );
+        }
+    } else {
+        let _ = writeln!(
+            out,
+            "✓ Feedback received — {} in {}",
+            plural(report.open, "open note"),
+            plural(report.videos.len(), "video")
+        );
+    }
     if let Some(message) = &report.message {
         let _ = writeln!(out, "\n  Note for all videos: {message}");
     }
@@ -30,7 +43,9 @@ pub fn report_text(report: &Report) -> String {
             write_note(&mut out, note);
         }
     }
-    out.push_str(NEXT_STEPS);
+    if !report.done {
+        out.push_str(NEXT_STEPS);
+    }
     out
 }
 

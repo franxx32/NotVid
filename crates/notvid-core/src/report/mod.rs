@@ -5,7 +5,7 @@ mod text;
 
 pub use text::report_text;
 
-use crate::model::{Anchor, Note, NoteKind, NoteStatus, Project, Version, Video};
+use crate::model::{Anchor, Note, NoteKind, NoteStatus, Project, SessionStatus, Version, Video};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -13,6 +13,8 @@ use serde::Serialize;
 pub struct Report {
     /// Which "Send to agent" this is (1, 2, 3…).
     pub round: u32,
+    /// The reviewer pressed "Done": the review is over, don't ask for another round.
+    pub done: bool,
     /// The reviewer's note for all videos.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
@@ -57,7 +59,13 @@ pub fn build_report(project: &Project, only_open: bool) -> Report {
         .filter_map(|video| report_video(video, only_open))
         .collect();
     let open = videos.iter().flat_map(|video| &video.notes).filter(|note| note.status == NoteStatus::Open).count();
-    Report { round: project.session.round, message: project.session.message.clone(), open, videos }
+    Report {
+        round: project.session.round,
+        done: project.session.status == SessionStatus::Done,
+        message: project.session.message.clone(),
+        open,
+        videos,
+    }
 }
 
 /// `None` when the video has nothing to report.
@@ -110,5 +118,35 @@ mod tests {
         assert_eq!(report.open, 1);
         assert!(report_text(&report).contains("Music too loud"));
         assert!(!report_text(&report).contains("Too bouncy"));
+    }
+
+    #[test]
+    fn done_says_the_review_is_over() {
+        let mut project = project_with_one_video();
+        crate::session::finish(&mut project);
+
+        let report = build_report(&project, true);
+        assert!(report.done);
+        assert_eq!(report.round, 1);
+        let text = report_text(&report);
+        assert!(text.contains("Review finished"));
+        assert!(!text.contains("npx notvid resolve"));
+    }
+
+    #[test]
+    fn a_new_note_after_done_starts_reviewing_again() {
+        let mut project = project_with_one_video();
+        crate::session::finish(&mut project);
+        let note = NewNote {
+            file: "intro.mp4".into(),
+            kind: NoteKind::Video,
+            t: None,
+            start: None,
+            end: None,
+            text: "One more thing".into(),
+            shapes: vec![],
+        };
+        add_note(&mut project, note).unwrap();
+        assert!(!build_report(&project, true).done);
     }
 }

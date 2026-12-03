@@ -54,12 +54,14 @@ The commands:
 
 | Command | What it does |
 |---|---|
-| `notvid review --wait [--json] [--timeout SECONDS]` | Open the review and wait until you press Send to agent, then print the notes. Exit code 0 = sent, 3 = timed out |
+| `notvid review --wait [--json] [--timeout SECONDS]` | Open the review and wait until you press Send to agent (or Done), then print the notes. Exit code 0 = sent, 3 = timed out |
 | `notvid list [--all] [--json]` | Print the open notes (`--all` includes fixed ones) |
 | `notvid resolve <id> "<what changed>"` | Mark a note fixed |
 | `notvid retime <file> --cut 5.00-10.00` | Before re-rendering, say what timing changed (`--cut`, `--insert AT:LENGTH`, `--speed START-END:FACTOR`), so notes land on the right moment |
 
-Run `notvid --help` for everything. Agents should never run plain `notvid` (it keeps running until Ctrl-C); `review --wait` returns when the notes arrive.
+Run `notvid --help` for everything. Agents should never run plain `notvid` (it keeps running until Ctrl-C or until you press **Done** on the page); `review --wait` returns when the notes arrive.
+
+When you've finished reviewing, press **Done** at the top right. It tells a waiting agent the review is over and stops NotVid.
 
 ## Develop
 
