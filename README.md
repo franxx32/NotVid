@@ -8,6 +8,8 @@ An agent renders a video (HyperFrames, Remotion, ffmpeg…) and opens it in NotV
 - on a **time range**, dragged on the timeline,
 - on the **whole video**.
 
+You can also speak a note: hold **R** (or click the mic in a comment box) and talk. Hold R while the video plays and the note covers the part you talked over. This uses the browser's speech recognition, so it works in Chrome, Edge and Safari but not Firefox; Chrome sends the audio to Google to turn it into text.
+
 You press **Send to agent**. The agent reads the notes from the terminal, fixes the video, re-renders, and marks each note fixed. When it re-renders, NotVid notices the new file, shows the new version, and moves every note to the right moment, even if the agent cut or sped up parts of the video.
 
 Notes are saved in `notvid.json` next to your videos, so they're easy for agents (and people) to read.

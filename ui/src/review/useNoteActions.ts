@@ -87,6 +87,17 @@ export function useNoteActions(options: Options) {
     }
   }
 
+  /** Save new text for a note. Resolves to false if the server refused. */
+  async function editText(note: Note, text: string): Promise<boolean> {
+    try {
+      await api.editText(note.id, text);
+      return true;
+    } catch (error) {
+      showToast(`Couldn't save ${note.id}: ${errorMessage(error)}`);
+      return false;
+    }
+  }
+
   async function deleteNote(note: Note) {
     try {
       await api.deleteNote(note.id);
@@ -96,5 +107,5 @@ export function useNoteActions(options: Options) {
     }
   }
 
-  return { saving, saveComment, openNote, moveRange, setStatus, deleteNote };
+  return { saving, saveComment, openNote, moveRange, setStatus, editText, deleteNote };
 }

@@ -15,6 +15,7 @@ import { fitFrame } from "./fitFrame";
 import { PlayBar } from "./PlayBar";
 import { ToolBar } from "./ToolBar";
 import { useVolume } from "./useVolume";
+import type { Mic } from "../voice/MicButton";
 
 interface Props {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -36,6 +37,8 @@ interface Props {
   onCommentChange: (comment: CommentDraft | null) => void;
   onOpenComment: () => void;
   onSaveComment: () => void;
+  /** Speaking into the open comment box. */
+  mic: Mic;
   onTogglePlay: () => void;
   onStep: (frames: number) => void;
 }
@@ -116,11 +119,12 @@ export function Player(p: Props) {
           stage={stage}
           saving={p.saving}
           onSave={p.onSaveComment}
+          mic={p.mic}
         />
       )}
 
       {floatsOverRange ? (
-        <RangeComposer draft={draft} range={draft.range!} duration={p.duration} stage={stage} saving={p.saving} onSave={p.onSaveComment} />
+        <RangeComposer draft={draft} range={draft.range!} duration={p.duration} stage={stage} saving={p.saving} onSave={p.onSaveComment} mic={p.mic} />
       ) : comment && !floatsBesideShape ? (
         <ComposerPanel
           draft={draft}
@@ -129,6 +133,7 @@ export function Player(p: Props) {
           saving={p.saving}
           onSave={p.onSaveComment}
           onCommentChange={p.onCommentChange}
+          mic={p.mic}
         />
       ) : (
         <PlayBar

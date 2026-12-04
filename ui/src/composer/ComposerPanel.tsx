@@ -2,6 +2,7 @@ import type { NoteKind } from "../api/types";
 import type { Draft } from "../review/useDraft";
 import type { CommentDraft } from "../review/types";
 import { timecode } from "../shared/format";
+import { MicButton, type Mic } from "../voice/MicButton";
 import { CommentTextarea, QuickTags, SaveButton } from "./CommentParts";
 
 const KIND_LABELS: Record<NoteKind, string> = { frame: "Frame", range: "Range", video: "Whole video" };
@@ -20,10 +21,11 @@ interface Props {
   onSave: () => void;
   /** Switching kinds can need more than a new kind (a range needs a start and end). */
   onCommentChange: (comment: CommentDraft | null) => void;
+  mic: Mic;
 }
 
 /** The comment box in place of the play bar, for frame (without a drawing), range and whole-video notes. */
-export function ComposerPanel({ draft, frame, fps, saving, onSave, onCommentChange }: Props) {
+export function ComposerPanel({ draft, frame, fps, saving, onSave, onCommentChange, mic }: Props) {
   const comment = draft.comment!;
   const range = draft.range;
   const canSave = comment.text.trim().length > 0 && (comment.kind !== "range" || range !== null) && !saving;
@@ -52,6 +54,7 @@ export function ComposerPanel({ draft, frame, fps, saving, onSave, onCommentChan
         focusKey={comment.kind}
       />
       <div className="composer-foot">
+        <MicButton mic={mic} />
         {comment.kind === "range" && <QuickTags text={comment.text} onChange={setText} />}
         <span className="grow" />
         <button className="ghost small" onClick={close}>

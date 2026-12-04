@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DoneDialog, FinishedScreen } from "../done/DoneDialog";
-import type { Shape } from "../api/types";
+import type { Note, Shape } from "../api/types";
 import type { useServerState } from "../api/useServerState";
 import { DEFAULT_TOOL, type Tool } from "../drawing/tools";
 import { frameAt } from "../model/frames";
@@ -22,8 +22,14 @@ import { useToast } from "../shared/useToast";
 import type { Theme } from "../theme/useTheme";
 import { Timeline } from "../timeline/Timeline";
 import { VideoList } from "../videos/VideoList";
+import type { Mic } from "../voice/MicButton";
+import { useDictation, withSpoken } from "../voice/useDictation";
+import { useHoldToTalk } from "../voice/useHoldToTalk";
 import { ErrorBanner, OutdatedBanner, StoppedBanner, SwitchedBanner } from "./Banners";
 import { TopBar } from "./TopBar";
+
+/** A range spoken on a playing video is at least this long, so a quick press still makes a visible bar. */
+const MIN_TALK_SECONDS = 0.5;
 
 interface Props {
   server: ReturnType<typeof useServerState>;
@@ -61,6 +67,8 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   const draft = useDraft();
   const [tool, setTool] = useState<Tool>(DEFAULT_TOOL);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  /** The note whose text is open for editing in the Notes panel. */
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [showResolved, setShowResolved] = useSavedFlag("resolved");
   const [sendOpen, setSendOpen] = useState(false);
@@ -73,6 +81,9 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     wasConnected.current = connected;
   }, [connected]);
   const [toast, showToast] = useToast();
+  const dictation = useDictation(showToast);
+  /** While R is held on a playing video: when you started talking. The range note grows from here. */
+  const [talkingFrom, setTalkingFrom] = useState<number | null>(null);
   /** You can't comment on an old version: its file was replaced on disk. */
   const canComment = !!src && !isOutdated;
 
@@ -109,6 +120,26 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     current.choose(file);
     draft.discard();
     setActiveNoteId(null);
+    setEditingNoteId(null);
+  }
+
+  /** A note clicked on the timeline: jump there, and open its text for editing if it's still open. */
+  function openNoteFromTimeline(note: Note) {
+    notes.openNote(note);
+    if (note.status !== "open") return;
+    if (filter !== "all" && filter !== note.kind) setFilter("all"); // so its card is in the list
+    setEditingNoteId(note.id);
+  }
+
+  /** A card clicked in the Notes panel: select it, and close another note's editor. */
+  function pickNoteInPanel(note: Note) {
+    notes.openNote(note);
+    setEditingNoteId((editing) => (editing === note.id ? editing : null));
+  }
+
+  function editNote(note: Note | null) {
+    if (note) notes.openNote(note);
+    setEditingNoteId(note?.id ?? null);
   }
 
   function chooseTool(next: Tool) {
@@ -147,8 +178,78 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   function escape() {
     if (draft.isPending) draft.discard();
     else if (tool !== DEFAULT_TOOL) setTool(DEFAULT_TOOL);
-    else setActiveNoteId(null);
+    else {
+      setActiveNoteId(null);
+      setEditingNoteId(null);
+    }
   }
+
+  // ---------- speaking notes ----------
+  const COMMENT_MIC = "comment";
+
+  /** What you say goes into the open comment box, after `before` (the text already there). */
+  function dictateIntoComment(before: string) {
+    dictation.start(COMMENT_MIC, (spoken) => draft.setComment((open) => (open ? { ...open, text: withSpoken(before, spoken) } : open)));
+  }
+
+  const commentMic: Mic = dictation.supported
+    ? {
+        listening: dictation.owner === COMMENT_MIC,
+        toggle: () => (dictation.owner === COMMENT_MIC ? dictation.stop(COMMENT_MIC) : dictateIntoComment(draft.comment?.text ?? "")),
+      }
+    : null;
+
+  /**
+   * R went down. On a paused video: open the comment box (as C does) and listen.
+   * On a playing video: keep playing, and grow a range from here until R comes up.
+   */
+  function startTalking() {
+    const player = videoRef.current;
+    if (!canComment || !player) return;
+    if (!dictation.supported) {
+      showToast("Speaking notes needs Chrome, Edge or Safari.");
+      return;
+    }
+    setEditingNoteId(null);
+    if (player.paused) {
+      openComment();
+      dictateIntoComment(draft.comment?.text ?? "");
+      return;
+    }
+    const from = player.currentTime;
+    const before = draft.hasText ? draft.comment!.text : "";
+    draft.discard();
+    draft.setRange({ start: from, end: from + MIN_TALK_SECONDS });
+    draft.setComment({ kind: "range", text: before });
+    setTalkingFrom(from);
+    dictateIntoComment(before);
+  }
+
+  /** R came up: stop listening (the last words still arrive), and on a playing video, end the range here. */
+  function endTalking() {
+    dictation.stop(COMMENT_MIC);
+    if (talkingFrom === null) return;
+    const player = videoRef.current;
+    playback.pause();
+    const end = player?.currentTime ?? clock.t;
+    draft.setRange({ start: talkingFrom, end: Math.max(end, talkingFrom + MIN_TALK_SECONDS) });
+    setTalkingFrom(null);
+  }
+
+  // The range follows the playhead while you talk.
+  useEffect(() => {
+    if (talkingFrom !== null && draft.comment) draft.setRange({ start: talkingFrom, end: Math.max(clock.t, talkingFrom + MIN_TALK_SECONDS) });
+  }, [clock.t, talkingFrom]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The comment box closed (saved, discarded, Esc): stop listening.
+  const commentOpen = draft.comment !== null;
+  useEffect(() => {
+    if (commentOpen) return;
+    dictation.stop(COMMENT_MIC);
+    setTalkingFrom(null);
+  }, [commentOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useHoldToTalk({ enabled: canComment && !sendOpen && !doneOpen && finished === null, onStart: startTalking, onEnd: endTalking });
 
   useClickAwayDiscard({ isPending: draft.isPending, hasText: draft.hasText, discard: draft.discard, deselect: () => draft.setSelectedShape(null) });
   useDiscardOnFrameChange({ frame, shapesFrame: draft.shapesFrame, hasText: draft.hasText, discard: draft.discard });
@@ -214,6 +315,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
               onCommentChange={changeComment}
               onOpenComment={openComment}
               onSaveComment={notes.saveComment}
+              mic={commentMic}
               onTogglePlay={playback.togglePlay}
               onStep={playback.step}
             />
@@ -228,7 +330,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
               setRange={draft.setRange}
               activeNoteId={activeNoteId}
               onSeek={playback.seek}
-              onPickNote={notes.openNote}
+              onPickNote={openNoteFromTimeline}
               onMoveNote={notes.moveRange}
               canEdit={canComment}
               onRangePicked={onRangePicked}
@@ -244,12 +346,16 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
           filter={filter}
           setFilter={setFilter}
           activeNoteId={activeNoteId}
-          onPick={notes.openNote}
+          editingNoteId={editingNoteId}
+          onPick={pickNoteInPanel}
+          onEdit={editNote}
+          onSaveText={notes.editText}
           onStatus={notes.setStatus}
           onDelete={notes.deleteNote}
           project={project}
           agentWaiting={!!state?.agentWaiting}
           onSend={() => setSendOpen(true)}
+          dictation={dictation}
         />
       </div>
 

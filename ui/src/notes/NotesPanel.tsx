@@ -3,6 +3,7 @@ import { isOpen } from "../model/notes";
 import { plural } from "../shared/format";
 import { NoteCard } from "./NoteCard";
 import { SendFooter } from "./SendFooter";
+import type { Dictation } from "../voice/useDictation";
 
 export type NoteFilter = "all" | NoteKind;
 
@@ -17,12 +18,18 @@ interface Props {
   filter: NoteFilter;
   setFilter: (filter: NoteFilter) => void;
   activeNoteId: string | null;
+  /** The note whose text is open for editing. */
+  editingNoteId: string | null;
   onPick: (note: Note) => void;
+  onEdit: (note: Note | null) => void;
+  onSaveText: (note: Note, text: string) => Promise<boolean>;
   onStatus: (note: Note, status: NoteStatus) => void;
   onDelete: (note: Note) => void;
   project: Project | null;
   agentWaiting: boolean;
   onSend: () => void;
+  /** Speaking into a note being edited. */
+  dictation: Dictation;
 }
 
 /** The right-hand column: the notes of this video, and "Send to agent" at the bottom. */
@@ -38,9 +45,13 @@ export function NotesPanel(p: Props) {
       placed={placed}
       fps={p.fps}
       active={p.activeNoteId === placed.note.id}
+      editing={p.editingNoteId === placed.note.id}
       onPick={p.onPick}
+      onEdit={p.onEdit}
+      onSaveText={p.onSaveText}
       onStatus={p.onStatus}
       onDelete={p.onDelete}
+      dictation={p.dictation}
     />
   );
 

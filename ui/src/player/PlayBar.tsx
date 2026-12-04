@@ -1,4 +1,5 @@
 import { timecode } from "../shared/format";
+import { canDictate } from "../voice/useDictation";
 import type { useVolume } from "./useVolume";
 
 interface Props {
@@ -39,7 +40,7 @@ export function PlayBar(p: Props) {
       </span>
       <span className="frame-no mono">f {p.frame}</span>
       {p.showCommentButton && (
-        <button className="comment-pill" onClick={p.onComment} disabled={!p.canComment}>
+        <button className="comment-pill" onClick={p.onComment} disabled={!p.canComment} title={canDictate ? "Comment (C) · hold R to speak a note" : "Comment (C)"}>
           <span>{p.canComment ? p.commentLabel : "Reload the new version to comment"}</span>
           <kbd>C</kbd>
         </button>

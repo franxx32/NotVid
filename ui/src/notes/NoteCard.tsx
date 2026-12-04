@@ -1,7 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import type { Anchor, Confidence, Note, NoteStatus, PlacedNote } from "../api/types";
+import { CommentTextarea } from "../composer/CommentParts";
 import { describeShapes } from "../drawing/geometry";
 import { frameOf, hasMoved } from "../model/notes";
 import { timecode } from "../shared/format";
+import { MicButton } from "../voice/MicButton";
+import { type Dictation, withSpoken } from "../voice/useDictation";
 
 /** Chip text and tooltip for a note that moved on a newer version. */
 const MOVED_CHIPS: Partial<Record<Confidence, { label: string; tooltip: string }>> = {
@@ -14,17 +18,29 @@ interface Props {
   placed: PlacedNote;
   fps: number;
   active: boolean;
+  /** Its text is open for editing. */
+  editing: boolean;
   onPick: (note: Note) => void;
+  onEdit: (note: Note | null) => void;
+  onSaveText: (note: Note, text: string) => Promise<boolean>;
   onStatus: (note: Note, status: NoteStatus) => void;
   onDelete: (note: Note) => void;
+  dictation: Dictation;
 }
 
-/** One note in the Notes panel. Click it to jump there. */
-export function NoteCard({ placed: { note, at }, fps, active, onPick, onStatus, onDelete }: Props) {
+/** One note in the Notes panel. Click it to jump there; Edit (or double-click the text) to change what it says. */
+export function NoteCard({ placed: { note, at }, fps, active, editing, onPick, onEdit, onSaveText, onStatus, onDelete, dictation }: Props) {
   const chip = hasMoved(note, at) && at.confidence ? MOVED_CHIPS[at.confidence] : undefined;
+  const canEdit = note.status === "open";
+  const ref = useRef<HTMLElement>(null);
+
+  // A note picked on the timeline scrolls into view here.
+  useEffect(() => {
+    if (active || editing) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [active, editing]);
 
   return (
-    <article className={`note ${note.status}${active ? " active" : ""}`} onClick={() => onPick(note)}>
+    <article ref={ref} className={`note ${note.status}${active ? " active" : ""}${editing ? " editing" : ""}`} onClick={() => onPick(note)}>
       <header>
         <NotePosition note={note} at={at} fps={fps} />
         {chip && (
@@ -34,7 +50,19 @@ export function NoteCard({ placed: { note, at }, fps, active, onPick, onStatus, 
         )}
         <span className="grow" />
         <span className="mono id">{note.id}</span>
-        {note.status === "open" && (
+        {canEdit && !editing && (
+          <button
+            className="x edit"
+            title="Edit note"
+            onClick={(event) => {
+              event.stopPropagation(); // the card's click would only select it
+              onEdit(note);
+            }}
+          >
+            <PencilIcon />
+          </button>
+        )}
+        {canEdit && (
           <button
             className="x"
             title="Delete note"
@@ -48,7 +76,13 @@ export function NoteCard({ placed: { note, at }, fps, active, onPick, onStatus, 
         )}
       </header>
 
-      <p className="text">{note.text}</p>
+      {editing ? (
+        <TextEditor key={note.id} id={note.id} dictation={dictation} text={note.text} onSave={(text) => onSaveText(note, text)} onClose={() => onEdit(null)} />
+      ) : (
+        <p className="text" onDoubleClick={canEdit ? () => onEdit(note) : undefined} title={canEdit ? "Double-click to edit" : undefined}>
+          {note.text}
+        </p>
+      )}
 
       {(note.snapshot || note.shapes?.length) && (
         <div className="extras">
@@ -66,6 +100,79 @@ export function NoteCard({ placed: { note, at }, fps, active, onPick, onStatus, 
 
       {note.status !== "open" && <ResolvedActions note={note} onStatus={onStatus} />}
     </article>
+  );
+}
+
+/** The note's text in a box: Enter saves, Shift+Enter is a new line, Esc cancels. */
+interface EditorProps {
+  id: string;
+  text: string;
+  dictation: Dictation;
+  onSave: (text: string) => Promise<boolean>;
+  onClose: () => void;
+}
+
+function TextEditor({ id, text, dictation, onSave, onClose }: EditorProps) {
+  const [value, setValue] = useState(text);
+  const [saving, setSaving] = useState(false);
+  const trimmed = value.trim();
+  const canSave = trimmed.length > 0 && !saving;
+
+  // Start typing at the end of the text, not before it.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const textarea = box.current?.querySelector("textarea");
+    textarea?.setSelectionRange(textarea.value.length, textarea.value.length);
+  }, []);
+
+  // The mic adds what you say after the text that's there.
+  const owner = `note:${id}`;
+  const { stop } = dictation;
+  useEffect(() => () => stop(owner), [stop, owner]);
+  const mic = dictation.supported
+    ? {
+        listening: dictation.owner === owner,
+        toggle: () => {
+          if (dictation.owner === owner) return stop(owner);
+          const before = value;
+          dictation.start(owner, (spoken) => setValue(withSpoken(before, spoken)));
+        },
+      }
+    : null;
+
+  async function save() {
+    if (!canSave) return;
+    stop(owner);
+    if (trimmed === text.trim()) return onClose(); // nothing changed
+    setSaving(true);
+    const saved = await onSave(trimmed);
+    setSaving(false);
+    if (saved) onClose();
+  }
+
+  return (
+    // Clicks and keys in here are for the editor, not the card or the page.
+    <div className="note-edit" ref={box} onClick={(event) => event.stopPropagation()}>
+      <CommentTextarea value={value} placeholder="What should change?" onChange={setValue} onSave={save} canSave={canSave} onEscape={onClose} focusKey={null} />
+      <div className="note-edit-foot">
+        <MicButton mic={mic} holdKey={false} />
+        <span className="grow" />
+        <button className="ghost small" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="primary small" disabled={!canSave} onClick={save}>
+          {saving ? "Saving…" : "Save"} <kbd>↵</kbd>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M11.2 2.3a1.6 1.6 0 0 1 2.3 2.3L5.3 12.8 2.5 13.5l.7-2.8z" />
+    </svg>
   );
 }
 

@@ -24,6 +24,7 @@ export interface ShortcutActions {
  * | ← / →          | one frame back / forward     |
  * | Shift + ← / →  | one second back / forward    |
  * | C              | comment                      |
+ * | Hold R         | speak a note (voice/useHoldToTalk.ts) |
  * | V P O M A      | select, pen, circle, rect, arrow |
  * | Delete         | remove the selected shape    |
  * | Esc            | discard / back to the pen    |

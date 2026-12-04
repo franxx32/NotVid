@@ -34,6 +34,9 @@ export const api = {
   moveRange: (id: string, version: number, start: number, end: number) =>
     request<void>("PATCH", `/api/notes/${id}`, { version, start, end }),
 
+  /** Change what a note says. */
+  editText: (id: string, text: string) => request<void>("PATCH", `/api/notes/${id}`, { text }),
+
   deleteNote: (id: string) => request<void>("DELETE", `/api/notes/${id}`),
 
   /** "Send to agent". */

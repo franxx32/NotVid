@@ -169,6 +169,43 @@
   background: color-mix(in srgb, var(--range) 18%, transparent);
   color: var(--range-ink);
 }
+.note .x.edit {
+  display: grid;
+  place-items: center;
+}
+.note .x.edit:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.note.editing {
+  cursor: default;
+}
+.note-edit {
+  margin-top: 6px;
+}
+.note-edit textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 52px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  outline: none;
+}
+.note-edit textarea:focus {
+  border-color: var(--accent);
+}
+.note-edit-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
 .note .text {
   margin: 6px 0 0;
   font-size: 13px;

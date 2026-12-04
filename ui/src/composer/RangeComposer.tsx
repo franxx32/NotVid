@@ -2,6 +2,7 @@ import type { Draft } from "../review/useDraft";
 import type { TimeRange } from "../review/types";
 import { timecode } from "../shared/format";
 import { CommentTextarea, QuickTags, SaveButton } from "./CommentParts";
+import { MicButton, type Mic } from "../voice/MicButton";
 import { placeOverRange, type Size } from "./placement";
 
 interface Props {
@@ -11,10 +12,11 @@ interface Props {
   stage: Size;
   saving: boolean;
   onSave: () => void;
+  mic: Mic;
 }
 
 /** The comment box just above the timeline, pointing at the range you dragged out. */
-export function RangeComposer({ draft, range, duration, stage, saving, onSave }: Props) {
+export function RangeComposer({ draft, range, duration, stage, saving, onSave, mic }: Props) {
   const comment = draft.comment!;
   const middleX = ((range.start + range.end) / 2 / duration) * stage.width;
   const { left, width, tipX } = placeOverRange(middleX, stage);
@@ -37,6 +39,7 @@ export function RangeComposer({ draft, range, duration, stage, saving, onSave }:
       />
       <QuickTags text={comment.text} onChange={setText} />
       <div className="composer-foot">
+        <MicButton mic={mic} />
         <span className="hint">Drag the bar to move or resize</span>
         <span className="grow" />
         <button className="ghost small" onClick={draft.discard}>

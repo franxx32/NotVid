@@ -118,3 +118,30 @@
   background: color-mix(in srgb, var(--range) 16%, transparent);
   color: var(--range-ink);
 }
+
+/* The mic in comment boxes and the note editor (voice/MicButton.tsx). */
+.mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.mic:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.mic.listening {
+  background: color-mix(in srgb, var(--range) 18%, transparent);
+  color: var(--range-ink);
+  padding: 0 9px 0 7px;
+}
+.mic.listening svg {
+  animation: pulse 1.2s ease-in-out infinite;
+}

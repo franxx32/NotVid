@@ -200,7 +200,8 @@ player/     the video, drawing overlay, tool bar, play bar
 drawing/    shapes: tools, geometry, how a shape is drawn, frame snapshots
 composer/   the comment boxes (floating, range, panel) and where they're placed
 timeline/   ruler, thumbnails, range bars and their tracks, dragging
-notes/      the notes list and cards
+notes/      the notes list and cards, and editing a note's text
+voice/      speaking notes: the browser's speech recognition, the mic button, hold R to talk
 videos/     the video list
 send/       the "Send to agent" dialog
 done/       "Done": the confirm dialog and the finished screen
