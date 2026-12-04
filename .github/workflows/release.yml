@@ -3,7 +3,9 @@
 #   2. build the notvid binary for every platform,
 #   3. attach the binaries to a GitHub Release,
 #   4. publish the npm packages, so `npx notvid` works.
-# npm needs a repository secret NPM_TOKEN (a granular token that can publish); without it that step is skipped.
+# npm trusts this workflow through Trusted Publishing (OIDC), so no npm token is stored anywhere. Each npm package
+# (notvid and every notvid-<platform>) has a trusted publisher on npmjs.com: GitHub Actions, franxx32/NotVid,
+# workflow release.yml, with "Allow npm publish" ticked.
 
 name: Release
 
@@ -122,32 +124,24 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # npm provenance: proves the package was built here
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      id-token: write # Trusted Publishing: GitHub vouches for this run, npm lets it publish (and adds provenance)
     steps:
-      - name: No NPM_TOKEN secret, so not publishing
-        if: env.NODE_AUTH_TOKEN == ''
-        run: echo "Add an NPM_TOKEN repository secret to publish from CI."
       - uses: actions/checkout@v4
-        if: env.NODE_AUTH_TOKEN != ''
       - uses: actions/setup-node@v4
-        if: env.NODE_AUTH_TOKEN != ''
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      # Trusted Publishing needs npm 11.5.1 or newer; Node 22 comes with npm 10.
+      - run: npm install -g npm@latest
       - uses: actions/download-artifact@v4
-        if: env.NODE_AUTH_TOKEN != ''
         with:
           pattern: npm-*
           path: npm-dist
           merge-multiple: true
       - run: node scripts/build-npm.mjs main
-        if: env.NODE_AUTH_TOKEN != ''
       # Platform packages first: the main package depends on them.
       # Already-published versions are skipped, so a failed run can be re-run.
       - name: Publish
-        if: env.NODE_AUTH_TOKEN != ''
         run: |
           for dir in npm-dist/notvid-*/ npm-dist/notvid/; do
             name=$(node -p "require('./$dir/package.json').name")

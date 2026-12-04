@@ -101,7 +101,7 @@ Set the version in `Cargo.toml`, commit, then push a matching tag:
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
-GitHub Actions builds binaries for five platforms (Windows on ARM uses the x64 one), makes a GitHub Release with them, and publishes `notvid` to npm. Publishing needs a repository secret `NPM_TOKEN`.
+GitHub Actions builds binaries for five platforms (Windows on ARM uses the x64 one), makes a GitHub Release with them, and publishes `notvid` to npm. npm trusts the workflow through [Trusted Publishing](https://docs.npmjs.com/trusted-publishers), so there's no npm token to keep: each package (`notvid` and every `notvid-<platform>`) has a trusted publisher on npmjs.com set to GitHub Actions, `franxx32` / `NotVid`, workflow `release.yml`, with "Allow npm publish" ticked. A new platform package has to be published once by hand before it can get one.
 
 ## Docs
 
