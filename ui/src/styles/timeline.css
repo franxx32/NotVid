@@ -147,12 +147,20 @@
 }
 
 /* frame notes: a marker hanging from the top edge */
-.pin {
+/* The pin and, on hover, its × to the right. */
+.pin-wrap {
   position: absolute;
   top: 0;
+  margin-left: -6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  z-index: 1;
+}
+.pin {
+  flex: none;
   width: 12px;
   height: 16px;
-  margin-left: -6px;
   border-radius: 6px 6px 6px 1px;
   background: var(--mark);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -187,4 +195,38 @@
   height: 10px;
   border-radius: 3px 3px 6px 6px;
   background: var(--accent);
+}
+
+/* × to delete a note: next to a pin, inside the right end of a bar. Shown on hover. */
+.note-x {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.82);
+  color: #fff;
+  cursor: pointer;
+}
+.note-x svg {
+  width: 8px;
+  height: 8px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.note-x:hover {
+  background: var(--range);
+}
+.pin-wrap:hover .note-x,
+.bar:hover .note-x {
+  display: grid;
+}
+.bar .note-x {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
 }

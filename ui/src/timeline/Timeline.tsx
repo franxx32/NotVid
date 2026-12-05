@@ -25,6 +25,8 @@ interface Props {
   onPickNote: (note: Note) => void;
   onRangePicked: () => void;
   onMoveNote: (note: Note, start: number, end: number) => Promise<void>;
+  /** The × on a pin or bar. */
+  onDeleteNote: (note: Note) => void;
   /** False while an outdated version is on screen. */
   canEdit: boolean;
 }
@@ -97,6 +99,7 @@ export function Timeline(p: Props) {
           leftOf={leftOf}
           widthOf={widthOf}
           onPickNote={p.onPickNote}
+          onDeleteNote={p.canEdit ? p.onDeleteNote : null}
           pointerHandlers={startNewRange}
         />
         <RangeTracks
@@ -108,6 +111,7 @@ export function Timeline(p: Props) {
           leftOf={leftOf}
           widthOf={widthOf}
           onBarPointerDown={drag.startBar}
+          onDeleteNote={p.onDeleteNote}
           areaHandlers={startNewRange}
           pointerHandlers={drag.pointerHandlers}
         />

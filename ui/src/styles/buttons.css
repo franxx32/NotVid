@@ -45,3 +45,11 @@
   padding: 0 10px;
   font-size: 12px;
 }
+.small {
+  gap: 5px;
+}
+/* A ghost button that removes something: red on hover. */
+.ghost.danger:hover {
+  background: color-mix(in srgb, var(--range) 16%, transparent);
+  color: var(--range-ink);
+}

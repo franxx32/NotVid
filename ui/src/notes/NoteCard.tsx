@@ -50,7 +50,8 @@ export function NoteCard({ placed: { note, at }, fps, active, editing, onPick, o
         )}
         <span className="grow" />
         <span className="mono id">{note.id}</span>
-        {canEdit && !editing && (
+        {/* On hover; the selected card has the bigger Edit / Delete buttons below instead. */}
+        {canEdit && !editing && !active && (
           <button
             className="x edit"
             title="Edit note"
@@ -62,7 +63,7 @@ export function NoteCard({ placed: { note, at }, fps, active, editing, onPick, o
             <PencilIcon />
           </button>
         )}
-        {canEdit && (
+        {canEdit && !active && (
           <button
             className="x"
             title="Delete note"
@@ -97,6 +98,8 @@ export function NoteCard({ placed: { note, at }, fps, active, editing, onPick, o
           {note.resolution.message}
         </div>
       )}
+
+      {canEdit && active && !editing && <OpenActions note={note} onEdit={onEdit} onDelete={onDelete} />}
 
       {note.status !== "open" && <ResolvedActions note={note} onStatus={onStatus} />}
     </article>
@@ -199,6 +202,29 @@ function NotePosition({ note, at, fps }: { note: Note; at: Anchor; fps: number }
     );
   }
   return <span className="badge video">Whole video</span>;
+}
+
+/** On the selected open note: Edit and Delete (Delete key too; ⌘Z brings it back). */
+function OpenActions({ note, onEdit, onDelete }: { note: Note; onEdit: Props["onEdit"]; onDelete: Props["onDelete"] }) {
+  return (
+    <footer onClick={(event) => event.stopPropagation()}>
+      <button className="ghost small" onClick={() => onEdit(note)}>
+        <PencilIcon /> Edit
+      </button>
+      <span className="grow" />
+      <button className="ghost small danger" onClick={() => onDelete(note)} title="Delete note (Delete key)">
+        <TrashIcon /> Delete
+      </button>
+    </footer>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5" />
+    </svg>
+  );
 }
 
 /** Reopen, or "Looks good" for a fix the agent made. */

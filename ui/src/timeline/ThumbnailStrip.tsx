@@ -1,6 +1,7 @@
 import type { PlacedNote } from "../api/types";
 import type { TimeRange } from "../review/types";
 import type { RangeBar } from "./assignTracks";
+import { DeleteX } from "./DeleteX";
 
 interface Props {
   thumbnails: string[];
@@ -15,6 +16,8 @@ interface Props {
   leftOf: (t: number) => string;
   widthOf: (start: number, end: number) => string;
   onPickNote: (note: PlacedNote["note"]) => void;
+  /** The × next to a pin; `null` when notes can't be changed (an old version is on screen). */
+  onDeleteNote: ((note: PlacedNote["note"]) => void) | null;
   pointerHandlers: React.DOMAttributes<HTMLDivElement>;
 }
 
@@ -28,15 +31,15 @@ export function ThumbnailStrip(p: Props) {
       {p.activeBar && <div className="strip-tint" style={{ left: p.leftOf(p.activeBar.start), width: p.widthOf(p.activeBar.start, p.activeBar.end) }} />}
       {p.range && <div className="selection" style={{ left: p.leftOf(p.range.start), width: p.widthOf(p.range.start, p.range.end) }} />}
       {p.frameNotes.map(({ note, at }) => (
-        <button
-          key={note.id}
-          className={`pin${note.status !== "open" ? " resolved" : ""}${p.activeNoteId === note.id ? " active" : ""}`}
-          style={{ left: p.leftOf(at.t!) }}
-          // Stop the strip from starting a range under the pin.
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => p.onPickNote(note)}
-          title={note.text}
-        />
+        // Stop the strip from starting a range under the pin or its ×.
+        <div key={note.id} className="pin-wrap" style={{ left: p.leftOf(at.t!) }} onPointerDown={(event) => event.stopPropagation()}>
+          <button
+            className={`pin${note.status !== "open" ? " resolved" : ""}${p.activeNoteId === note.id ? " active" : ""}`}
+            onClick={() => p.onPickNote(note)}
+            title={note.text}
+          />
+          {note.status === "open" && p.onDeleteNote && <DeleteX note={note} onDelete={p.onDeleteNote} />}
+        </div>
       ))}
       {p.cuts.map((t, i) => (
         <div key={i} className="cut" style={{ left: p.leftOf(t) }} title="Cut in this version" />

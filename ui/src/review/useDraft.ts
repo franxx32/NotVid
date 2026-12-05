@@ -15,6 +15,8 @@ export function useDraft() {
   const [selectedShape, setSelectedShape] = useState<number | null>(null);
   const [comment, setComment] = useState<CommentDraft | null>(null);
   const [range, setRange] = useState<TimeRange | null>(null);
+  /** Shapes taken back with ⌘Z, newest last, for ⌘⇧Z. Drawing something new forgets them. */
+  const [undoneShapes, setUndoneShapes] = useState<Shape[]>([]);
 
   const hasText = !!comment?.text.trim();
   const hasShapes = shapes.length > 0;
@@ -27,6 +29,7 @@ export function useDraft() {
     const keep = shapesFrame === null || shapesFrame === frame ? shapes : [];
     setShapes([...keep, shape]);
     setShapesFrame(frame);
+    setUndoneShapes([]);
     setSelectedShape(keep.length);
     setComment((open) => (open ? { ...open, kind: "frame" } : { kind: "frame", text: "" }));
   }
@@ -48,7 +51,22 @@ export function useDraft() {
   }
 
   function undoLastShape() {
+    const last = shapes[shapes.length - 1];
+    if (!last) return;
+    const frame = shapesFrame;
     removeShape(shapes.length - 1);
+    // Keep the frame: the shape comes back on the frame it was drawn on.
+    setUndoneShapes((undone) => [...undone, last]);
+    if (shapes.length === 1) setShapesFrame(frame);
+  }
+
+  function redoShape() {
+    const shape = undoneShapes[undoneShapes.length - 1];
+    if (!shape || shapesFrame === null) return;
+    setUndoneShapes(undoneShapes.slice(0, -1));
+    setShapes((all) => [...all, shape]);
+    setSelectedShape(shapes.length);
+    setComment((open) => open ?? { kind: "frame", text: "" });
   }
 
   /** Open the comment box for `kind`, keeping any text already typed. */
@@ -58,6 +76,7 @@ export function useDraft() {
 
   /** Throw the whole draft away. */
   function discard() {
+    setUndoneShapes([]);
     setShapes([]);
     setShapesFrame(null);
     setSelectedShape(null);
@@ -67,6 +86,7 @@ export function useDraft() {
 
   /** After a frame note is saved. */
   function clearShapes() {
+    setUndoneShapes([]);
     setShapes([]);
     setShapesFrame(null);
     setSelectedShape(null);
@@ -88,6 +108,8 @@ export function useDraft() {
     replaceShape,
     removeShape,
     undoLastShape,
+    redoShape,
+    canRedoShape: undoneShapes.length > 0 && shapesFrame !== null,
     openComment,
     discard,
     clearShapes,

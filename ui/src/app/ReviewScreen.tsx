@@ -13,6 +13,7 @@ import { useCurrentVideo } from "../review/useCurrentVideo";
 import { useDraft } from "../review/useDraft";
 import { useFollowNewRenders } from "../review/useFollowNewRenders";
 import { useKeyboardShortcuts } from "../review/useKeyboardShortcuts";
+import { useHistory } from "../review/useHistory";
 import { useNoteActions } from "../review/useNoteActions";
 import { usePlayback } from "../review/usePlayback";
 import type { CommentDraft } from "../review/types";
@@ -82,6 +83,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   }, [connected]);
   const [toast, showToast] = useToast();
   const dictation = useDictation(showToast);
+  const history = useHistory(showToast);
   /** While R is held on a playing video: when you started talking. The range note grows from here. */
   const [talkingFrom, setTalkingFrom] = useState<number | null>(null);
   /** You can't comment on an old version: its file was replaced on disk. */
@@ -96,6 +98,8 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   });
 
   const notes = useNoteActions({
+    project,
+    history,
     video,
     version,
     fps,
@@ -255,16 +259,21 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   useDiscardOnFrameChange({ frame, shapesFrame: draft.shapesFrame, hasText: draft.hasText, discard: draft.discard });
 
   const selectedShape = draft.selectedShape;
+  /** The selected note, if Delete may remove it: still open, and nothing is being drawn. */
+  const activeNote = placed.find(({ note }) => note.id === activeNoteId)?.note;
+  const deletableNote = activeNote?.status === "open" && !draft.isPending ? activeNote : null;
   useKeyboardShortcuts({
     disabled: sendOpen || doneOpen || finished !== null,
     fps,
     togglePlay: playback.togglePlay,
     step: playback.step,
     openComment,
-    deleteSelectedShape: selectedShape !== null ? () => draft.removeShape(selectedShape) : null,
+    deleteSelected: selectedShape !== null ? () => draft.removeShape(selectedShape) : deletableNote ? () => notes.deleteNote(deletableNote) : null,
     escape,
     chooseTool,
-    undo: draft.undoLastShape,
+    // While you're drawing a note, ⌘Z / ⌘⇧Z work on its shapes; otherwise on the notes you changed.
+    undo: () => (draft.isPending || draft.canRedoShape ? draft.undoLastShape() : history.undo()),
+    redo: () => (draft.isPending || draft.canRedoShape ? draft.redoShape() : history.redo()),
     send: () => {
       if (openNoteCount(project) > 0) setSendOpen(true);
     },
@@ -332,6 +341,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
               onSeek={playback.seek}
               onPickNote={openNoteFromTimeline}
               onMoveNote={notes.moveRange}
+              onDeleteNote={notes.deleteNote}
               canEdit={canComment}
               onRangePicked={onRangePicked}
             />

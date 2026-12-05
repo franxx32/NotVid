@@ -65,6 +65,38 @@ pub async fn create_note(State(state): State<ServerState>, Json(body): Json<Crea
     Ok(Json(note))
 }
 
+#[derive(Deserialize)]
+pub struct RestoreNoteBody {
+    file: String,
+    note: Note,
+    /// The snapshot it had, as a data URL (the page fetched it before deleting).
+    snapshot: Option<String>,
+}
+
+/// `POST /api/notes/restore`: undo a delete. Answers with the note, whose id may have changed.
+pub async fn restore_note(
+    State(state): State<ServerState>,
+    Json(body): Json<RestoreNoteBody>,
+) -> ApiResult<Json<Note>> {
+    let snapshot_png = match &body.snapshot {
+        Some(data_url) => Some(decode_data_url(data_url).context("bad snapshot")?),
+        None => None,
+    };
+    let note = change_project(&state, move |project, store| {
+        let mut note = body.note;
+        note.snapshot = None;
+        let mut note = notes::restore_note(project, &body.file, note)?;
+        if let Some(png) = snapshot_png {
+            let snapshot = save_snapshot(store, &note.id, &png)?;
+            notes::find_note_mut(project, &note.id)?.snapshot = Some(snapshot.clone());
+            note.snapshot = Some(snapshot);
+        }
+        Ok(note)
+    })
+    .await?;
+    Ok(Json(note))
+}
+
 /// Every field is optional: the page sends only what changed.
 #[derive(Deserialize)]
 pub struct UpdateNoteBody {

@@ -19,6 +19,7 @@ pub fn router(state: ServerState) -> Router {
         .route("/api/ping", get(api::ping))
         .route("/api/state", get(api::get_state))
         .route("/api/notes", post(api::create_note))
+        .route("/api/notes/restore", post(api::restore_note))
         .route("/api/notes/{id}", patch(api::update_note).delete(api::delete_note))
         .route("/api/submit", post(api::submit))
         .route("/api/done", post(api::done))

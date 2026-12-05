@@ -39,6 +39,9 @@ export const api = {
 
   deleteNote: (id: string) => request<void>("DELETE", `/api/notes/${id}`),
 
+  /** Undo a delete: put `note` back on `file`. The answer has its id, which may be new. */
+  restoreNote: (file: string, note: Note, snapshot?: string) => request<Note>("POST", "/api/notes/restore", { file, note, snapshot }),
+
   /** "Send to agent". */
   submit: (message: string) => request<SubmitResult>("POST", "/api/submit", { message }),
 

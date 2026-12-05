@@ -1,4 +1,6 @@
+import type { Note } from "../api/types";
 import { timecode } from "../shared/format";
+import { DeleteX } from "./DeleteX";
 import type { RangeBar, TrackMap } from "./assignTracks";
 import { MAX_VISIBLE_TRACKS, TRACK_HEIGHT, trackTop, tracksHeight } from "./sizes";
 import type { TimelineDrag } from "./useTimelineDrag";
@@ -12,6 +14,7 @@ interface Props {
   leftOf: (t: number) => string;
   widthOf: (start: number, end: number) => string;
   onBarPointerDown: (bar: RangeBar, event: React.PointerEvent<HTMLElement>) => void;
+  onDeleteNote: (note: Note) => void;
   /** On the empty space between bars: start a new range. */
   areaHandlers: React.DOMAttributes<HTMLDivElement>;
   pointerHandlers: React.DOMAttributes<HTMLDivElement>;
@@ -37,6 +40,7 @@ export function RangeTracks(p: Props) {
               active={p.activeNoteId === bar.id}
               dragging={dragging}
               onPointerDown={(event) => p.onBarPointerDown(bar, event)}
+              onDelete={p.onDeleteNote}
               pointerHandlers={p.pointerHandlers}
             />
           );
@@ -55,10 +59,11 @@ interface BarProps {
   /** Which part is being dragged, if any. */
   dragging: string | null;
   onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
+  onDelete: (note: Note) => void;
   pointerHandlers: React.DOMAttributes<HTMLDivElement>;
 }
 
-function RangeBarView({ bar, top, left, width, active, dragging, onPointerDown, pointerHandlers }: BarProps) {
+function RangeBarView({ bar, top, left, width, active, dragging, onPointerDown, onDelete, pointerHandlers }: BarProps) {
   const label = bar.note ? bar.note.text : "New range";
   const className = [
     "bar",
@@ -77,6 +82,8 @@ function RangeBarView({ bar, top, left, width, active, dragging, onPointerDown, 
       {bar.editable && <i className="grip l" />}
       <span className="label">{label}</span>
       {bar.editable && <i className="grip r" />}
+      {/* Saved notes you can change get a × on hover (not while dragging). */}
+      {bar.note && bar.editable && !dragging && <DeleteX note={bar.note} onDelete={onDelete} />}
     </div>
   );
 }

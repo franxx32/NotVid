@@ -152,6 +152,25 @@ pub fn delete_note(project: &mut Project, id: &str) -> Result<Note> {
     Ok(video.notes.remove(index))
 }
 
+/// Put a deleted note back on `file` (undo on the review page). It keeps its id unless a newer
+/// note took it, in which case it gets the next free one. It goes back in its place by `created_at`.
+/// Returns the note as stored; the caller saves its snapshot file again.
+pub fn restore_note(project: &mut Project, file: &str, mut note: Note) -> Result<Note> {
+    if note.text.trim().is_empty() {
+        bail!("a note needs some text");
+    }
+    let id_taken = project.videos.iter().any(|video| video.has_note(&note.id));
+    if id_taken {
+        note.id = next_note_id(project);
+    }
+    let video = find_video_mut(project, file)?;
+    // Notes made in the same second have the same `created_at`; then the id number decides.
+    let order = |n: &Note| (n.created_at.clone(), id_number(&n.id));
+    let place = video.notes.iter().position(|other| order(other) > order(&note)).unwrap_or(video.notes.len());
+    video.notes.insert(place, note.clone());
+    Ok(note)
+}
+
 // ---------- finding things ----------
 //
 // `&mut` means "borrowed so it can be changed". The `'a` ("lifetime") says the
@@ -176,14 +195,14 @@ fn find_video_with_note_mut<'a>(project: &'a mut Project, id: &str) -> Result<&'
 
 /// "n" plus one more than the highest number in use: n1, n2, n3…
 fn next_note_id(project: &Project) -> String {
-    let highest = project
-        .videos
-        .iter()
-        .flat_map(|video| &video.notes)
-        .filter_map(|note| note.id.strip_prefix('n')?.parse::<u32>().ok())
-        .max()
-        .unwrap_or(0);
+    let highest =
+        project.videos.iter().flat_map(|video| &video.notes).filter_map(|note| id_number(&note.id)).max().unwrap_or(0);
     format!("n{}", highest + 1)
+}
+
+/// "n12" → 12.
+fn id_number(id: &str) -> Option<u32> {
+    id.strip_prefix('n')?.parse().ok()
 }
 
 #[cfg(test)]
@@ -210,6 +229,32 @@ mod tests {
 
         let note = add_note(&mut project, new_note(NoteKind::Video)).unwrap();
         assert_eq!(note.id, "n2");
+    }
+
+    #[test]
+    fn a_deleted_note_comes_back_in_its_place() {
+        let mut project = project_with_one_video();
+        add_note(&mut project, new_note(NoteKind::Video)).unwrap();
+        let second = add_note(&mut project, new_note(NoteKind::Video)).unwrap();
+        add_note(&mut project, new_note(NoteKind::Video)).unwrap();
+
+        let deleted = delete_note(&mut project, &second.id).unwrap();
+        let restored = restore_note(&mut project, "intro.mp4", deleted.clone()).unwrap();
+        assert_eq!(restored, deleted);
+        let ids: Vec<&str> = project.videos[0].notes.iter().map(|note| note.id.as_str()).collect();
+        assert_eq!(ids, ["n1", "n2", "n3"]);
+    }
+
+    #[test]
+    fn a_restored_note_gets_a_new_id_if_its_own_was_reused() {
+        let mut project = project_with_one_video();
+        let first = add_note(&mut project, new_note(NoteKind::Video)).unwrap();
+        let deleted = delete_note(&mut project, &first.id).unwrap();
+        add_note(&mut project, new_note(NoteKind::Video)).unwrap(); // takes n1 again
+
+        let restored = restore_note(&mut project, "intro.mp4", deleted).unwrap();
+        assert_eq!(restored.id, "n2");
+        assert!(restore_note(&mut project, "nope.mp4", restored).is_err());
     }
 
     #[test]

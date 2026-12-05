@@ -9,11 +9,12 @@ export interface ShortcutActions {
   togglePlay: () => void;
   step: (frames: number) => void;
   openComment: () => void;
-  /** Delete/Backspace; `null` when no shape is selected. */
-  deleteSelectedShape: (() => void) | null;
+  /** Delete/Backspace: the selected shape, else the selected note; `null` when neither. */
+  deleteSelected: (() => void) | null;
   escape: () => void;
   chooseTool: (tool: Tool) => void;
   undo: () => void;
+  redo: () => void;
   send: () => void;
 }
 
@@ -26,9 +27,10 @@ export interface ShortcutActions {
  * | C              | comment                      |
  * | Hold R         | speak a note (voice/useHoldToTalk.ts) |
  * | V P O M A      | select, pen, circle, rect, arrow |
- * | Delete         | remove the selected shape    |
+ * | Delete         | remove the selected shape, else the selected note |
  * | Esc            | discard / back to the pen    |
- * | ⌘Z             | undo the last shape          |
+ * | ⌘Z / Ctrl+Z    | undo (a shape while drawing, else the last change to a note) |
+ * | ⌘⇧Z / Ctrl+Y   | redo                         |
  * | ⌘↵             | send to agent                |
  */
 export function useKeyboardShortcuts(actions: ShortcutActions) {
@@ -55,7 +57,13 @@ function handleKey(event: KeyboardEvent, actions: ShortcutActions) {
   }
   if (withCommand && key === "z") {
     event.preventDefault();
-    actions.undo();
+    if (event.shiftKey) actions.redo();
+    else actions.undo();
+    return;
+  }
+  if (event.ctrlKey && !event.metaKey && key === "y") {
+    event.preventDefault();
+    actions.redo();
     return;
   }
   if (withCommand || event.altKey) return; // leave the browser's own shortcuts alone
@@ -70,9 +78,9 @@ function handleKey(event: KeyboardEvent, actions: ShortcutActions) {
   } else if (key === "c") {
     event.preventDefault();
     actions.openComment();
-  } else if ((event.key === "Delete" || event.key === "Backspace") && actions.deleteSelectedShape) {
+  } else if ((event.key === "Delete" || event.key === "Backspace") && actions.deleteSelected) {
     event.preventDefault();
-    actions.deleteSelectedShape();
+    actions.deleteSelected();
   } else if (event.key === "Escape") {
     actions.escape();
   } else if (TOOL_KEYS[key]) {
