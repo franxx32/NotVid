@@ -2,9 +2,12 @@ import type { PlacedNote } from "../api/types";
 import type { TimeRange } from "../review/types";
 import type { RangeBar } from "./assignTracks";
 import { DeleteX } from "./DeleteX";
+import { Waveform } from "./Waveform";
 
 interface Props {
   thumbnails: string[];
+  /** For a sound: its waveform takes the place of the thumbnails. */
+  waveform?: { peaks: Float32Array | null };
   thumbnailWidth: number;
   /** The range note that is selected, tinted on the strip. */
   activeBar: RangeBar | undefined;
@@ -21,10 +24,11 @@ interface Props {
   pointerHandlers: React.DOMAttributes<HTMLDivElement>;
 }
 
-/** Frames from across the video, with pins for frame notes and marks where the agent cut. */
+/** Frames from across the video (or a sound's waveform), with pins for frame and moment notes and marks where the agent cut. */
 export function ThumbnailStrip(p: Props) {
   return (
     <div className="strip" title="Click to jump · drag to comment on a range" {...p.pointerHandlers}>
+      {p.waveform && <Waveform peaks={p.waveform.peaks} className="strip-wave" />}
       {p.thumbnails.map((src, i) => (
         <img key={i} src={src} style={{ width: p.thumbnailWidth }} alt="" draggable={false} />
       ))}

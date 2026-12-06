@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { Anchor, Confidence, Note, NoteStatus, PlacedNote } from "../api/types";
+import type { Anchor, Confidence, MediaKind, Note, NoteStatus, PlacedNote } from "../api/types";
 import { CommentTextarea } from "../composer/CommentParts";
 import { describeShapes } from "../drawing/geometry";
+import { kindLabel } from "../model/media";
 import { frameOf, hasMoved } from "../model/notes";
 import { timecode } from "../shared/format";
 import { MicButton } from "../voice/MicButton";
@@ -10,11 +11,12 @@ import { type Dictation, withSpoken } from "../voice/useDictation";
 /** Chip text and tooltip for a note that moved on a newer version. */
 const MOVED_CHIPS: Partial<Record<Confidence, { label: string; tooltip: string }>> = {
   agent: { label: "moved", tooltip: "The agent said where this moved" },
-  unconfirmed: { label: "may have moved", tooltip: "The video changed and nobody said how. Check that this is still the right spot." },
+  unconfirmed: { label: "may have moved", tooltip: "The file changed and nobody said how. Check that this is still the right spot." },
   removed: { label: "cut out", tooltip: "This part was cut from the new version" },
 };
 
 interface Props {
+  media: MediaKind;
   placed: PlacedNote;
   fps: number;
   active: boolean;
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** One note in the Notes panel. Click it to jump there; Edit (or double-click the text) to change what it says. */
-export function NoteCard({ placed: { note, at }, fps, active, editing, onPick, onEdit, onSaveText, onStatus, onDelete, dictation }: Props) {
+export function NoteCard({ media, placed: { note, at }, fps, active, editing, onPick, onEdit, onSaveText, onStatus, onDelete, dictation }: Props) {
   const chip = hasMoved(note, at) && at.confidence ? MOVED_CHIPS[at.confidence] : undefined;
   const canEdit = note.status === "open";
   const ref = useRef<HTMLElement>(null);
@@ -42,7 +44,7 @@ export function NoteCard({ placed: { note, at }, fps, active, editing, onPick, o
   return (
     <article ref={ref} className={`note ${note.status}${active ? " active" : ""}${editing ? " editing" : ""}`} onClick={() => onPick(note)}>
       <header>
-        <NotePosition note={note} at={at} fps={fps} />
+        <NotePosition media={media} note={note} at={at} fps={fps} />
         {chip && (
           <span className={`chip ${at.confidence}`} title={chip.tooltip}>
             {chip.label}
@@ -179,8 +181,20 @@ function PencilIcon() {
   );
 }
 
-/** Badge plus time: "Frame f 372 · 00:12.40", "Range 00:03.00 – 00:05.50" or "Whole video". */
-function NotePosition({ note, at, fps }: { note: Note; at: Anchor; fps: number }) {
+/**
+ * Badge plus time: "Frame f 372 · 00:12.40", "Range 00:03.00 – 00:05.50" or "Whole video".
+ * On an image: "Area"; on a sound: "Moment 00:04.50".
+ */
+function NotePosition({ media, note, at, fps }: { media: MediaKind; note: Note; at: Anchor; fps: number }) {
+  if (note.kind === "frame" && media === "image") return <span className="badge frame">Area</span>;
+  if (note.kind === "frame" && media === "audio") {
+    return (
+      <>
+        <span className="badge frame">Moment</span>
+        <span className="mono at">{timecode(at.t)}</span>
+      </>
+    );
+  }
   if (note.kind === "frame") {
     return (
       <>
@@ -201,7 +215,7 @@ function NotePosition({ note, at, fps }: { note: Note; at: Anchor; fps: number }
       </>
     );
   }
-  return <span className="badge video">Whole video</span>;
+  return <span className="badge video">{kindLabel("video", media)}</span>;
 }
 
 /** On the selected open note: Edit and Delete (Delete key too; ⌘Z brings it back). */

@@ -230,3 +230,17 @@
   top: 50%;
   transform: translateY(-50%);
 }
+
+/* A sound's waveform in place of the thumbnails (timeline/Waveform.tsx). */
+.waveform {
+  position: absolute;
+  inset: 4px 0;
+  width: 100%;
+  height: calc(100% - 8px);
+  pointer-events: none;
+}
+.waveform path {
+  stroke: var(--muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}

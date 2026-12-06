@@ -46,8 +46,9 @@ export function SwitchedBanner({ notice, onDismiss }: { notice: NewRenderNotice;
   );
 }
 
-function movedText({ moved, unsure }: NewRenderNotice): string {
+function movedText({ moved, unsure, isImage }: NewRenderNotice): string {
   if (!moved) return "";
+  if (isImage) return ` · the picture changed shape, so check ${moved === 1 ? "the note" : `the ${moved} notes`} marked “may have moved”`;
   if (unsure) return ` · no time map from the agent, so check ${moved === 1 ? "the note" : `the ${moved} notes`} marked “may have moved”`;
   return ` · ${plural(moved, "note")} moved`;
 }

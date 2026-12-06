@@ -1,7 +1,8 @@
 import { type Dispatch, type RefObject, type SetStateAction, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { Note, NoteStatus, Project, Version, Video } from "../api/types";
-import { captureFrame } from "../drawing/snapshot";
+import { captureFrame, captureImage } from "../drawing/snapshot";
+import { mediaOf } from "../model/media";
 import { frameAt, timeOfFrame } from "../model/frames";
 import { anchorFor, frameOf } from "../model/notes";
 import type { Draft } from "./useDraft";
@@ -13,6 +14,8 @@ interface Options {
   version: Version | undefined;
   fps: number;
   videoRef: RefObject<HTMLVideoElement | null>;
+  /** The picture, when the file is an image. */
+  imageRef: RefObject<HTMLImageElement | null>;
   draft: Draft;
   history: History;
   seek: (time: number) => void;
@@ -35,7 +38,8 @@ interface Deleted {
  * undo history (⌘Z / ⌘⇧Z). Errors show as a toast.
  */
 export function useNoteActions(options: Options) {
-  const { video, version, fps, videoRef, draft, history, seek, setActiveNote, showToast, onSaved } = options;
+  const { video, version, fps, videoRef, imageRef, draft, history, seek, setActiveNote, showToast, onSaved } = options;
+  const media = mediaOf(video);
   const [saving, setSaving] = useState(false);
 
   // Undo can run long after the click, so it reads the newest project, not the one from back then.
@@ -75,13 +79,25 @@ export function useNoteActions(options: Options) {
   /** Save the open comment box as a note. */
   async function saveComment() {
     const player = videoRef.current;
+    const image = imageRef.current;
     const comment = draft.comment;
-    if (!comment || !video || !player || saving) return;
+    if (!comment || !video || saving) return;
+    if (media === "image" ? !image : !player) return;
     setSaving(true);
     try {
       const text = comment.text.trim();
       let note: Note;
-      if (comment.kind === "frame") {
+      // (The check above makes sure the picture or the player is there.)
+      if (comment.kind === "frame" && image && media === "image") {
+        // An area of the picture: the drawing, and no time.
+        const snapshot = draft.shapes.length ? captureImage(image, draft.shapes) : undefined;
+        note = await api.addNote({ file: video.file, kind: "frame", text, shapes: draft.shapes, snapshot });
+        draft.clearShapes();
+      } else if (comment.kind === "frame" && player && media === "audio") {
+        // A moment: just the time.
+        const t = frameAt(player.currentTime, fps) / fps;
+        note = await api.addNote({ file: video.file, kind: "frame", t, text });
+      } else if (comment.kind === "frame" && player) {
         const frame = draft.shapesFrame ?? frameAt(player.currentTime, fps);
         const shapes = draft.shapesFrame === null || draft.shapesFrame === frame ? draft.shapes : [];
         const snapshot = await captureFrame(player, frame, fps, shapes);

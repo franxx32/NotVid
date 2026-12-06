@@ -81,3 +81,22 @@
 .done {
   color: var(--ok);
 }
+.video-row .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.video-row .thumb.audio {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.video-row .thumb.audio svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}

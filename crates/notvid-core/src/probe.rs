@@ -1,11 +1,13 @@
-//! Facts about a video file, read with `ffprobe`: length, frame rate, size, codec.
+//! Facts about a file, read with `ffprobe`: length, frame rate, size, codec.
+//! Images have no length or frame rate; sounds have no frame rate or size (all 0).
 
+use crate::model::MediaKind;
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// What ffprobe told us about a video.
+/// What ffprobe told us about a file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VideoInfo {
     pub duration: f64,
@@ -16,27 +18,28 @@ pub struct VideoInfo {
 }
 
 impl VideoInfo {
-    /// Used when ffprobe is missing or fails; the UI reads the real length from the player.
-    pub fn unknown() -> Self {
-        VideoInfo { duration: 0.0, fps: 30.0, width: 0, height: 0, codec: None }
+    /// Used when ffprobe is missing or fails; the UI reads the real length and size from the player.
+    pub fn unknown(media: MediaKind) -> Self {
+        let fps = if media == MediaKind::Video { 30.0 } else { 0.0 };
+        VideoInfo { duration: 0.0, fps, width: 0, height: 0, codec: None }
     }
 }
 
-/// Read a video's facts. Errors if ffprobe is missing or can't read the file.
-pub fn probe(file: &Path) -> Result<VideoInfo> {
-    let ffprobe = find_ffprobe().context("ffprobe not found (install ffmpeg)")?;
-    let output = Command::new(ffprobe)
-        .args(["-v", "error", "-select_streams", "v:0", "-show_entries"])
-        .arg("stream=codec_name,width,height,avg_frame_rate,r_frame_rate,duration:format=duration")
-        .args(["-of", "json"])
-        .arg(file)
-        .output()
-        .context("failed to run ffprobe")?;
-    if !output.status.success() {
-        bail!("ffprobe failed: {}", String::from_utf8_lossy(&output.stderr).trim());
+/// Read a file's facts. Errors if ffprobe is missing or can't read the file.
+pub fn probe(file: &Path, media: MediaKind) -> Result<VideoInfo> {
+    match media {
+        MediaKind::Video => probe_video(file),
+        MediaKind::Image => probe_image(file),
+        MediaKind::Audio => probe_audio(file),
     }
+}
 
-    let parsed: FfprobeOutput = serde_json::from_slice(&output.stdout)?;
+fn probe_video(file: &Path) -> Result<VideoInfo> {
+    let parsed = run_ffprobe(
+        file,
+        "v:0",
+        "stream=codec_name,width,height,avg_frame_rate,r_frame_rate,duration:format=duration",
+    )?;
     let stream = parsed.streams.into_iter().next().context("no video stream")?;
 
     // Prefer the average frame rate; fall back to the nominal one, then to 30.
@@ -58,6 +61,42 @@ pub fn probe(file: &Path) -> Result<VideoInfo> {
         height: stream.height.unwrap_or(0),
         codec: stream.codec_name,
     })
+}
+
+/// An image: only its size and format. (ffprobe reads pictures as a one-frame video.)
+fn probe_image(file: &Path) -> Result<VideoInfo> {
+    let parsed = run_ffprobe(file, "v:0", "stream=codec_name,width,height")?;
+    let stream = parsed.streams.into_iter().next().context("no picture in the file")?;
+    Ok(VideoInfo {
+        duration: 0.0,
+        fps: 0.0,
+        width: stream.width.unwrap_or(0),
+        height: stream.height.unwrap_or(0),
+        codec: stream.codec_name,
+    })
+}
+
+/// A sound: its length and codec.
+fn probe_audio(file: &Path) -> Result<VideoInfo> {
+    let parsed = run_ffprobe(file, "a:0", "stream=codec_name,duration:format=duration")?;
+    let container_duration = parsed.format.and_then(|format| format.duration);
+    let stream = parsed.streams.into_iter().next().context("no audio stream")?;
+    let duration = container_duration.or(stream.duration).and_then(|text| text.parse().ok()).unwrap_or(0.0);
+    Ok(VideoInfo { duration, fps: 0.0, width: 0, height: 0, codec: stream.codec_name })
+}
+
+/// Run ffprobe on the first `stream` (`v:0`, `a:0`) and read the `entries` it prints as JSON.
+fn run_ffprobe(file: &Path, stream: &str, entries: &str) -> Result<FfprobeOutput> {
+    let ffprobe = find_ffprobe().context("ffprobe not found (install ffmpeg)")?;
+    let output = Command::new(ffprobe)
+        .args(["-v", "error", "-select_streams", stream, "-show_entries", entries, "-of", "json"])
+        .arg(file)
+        .output()
+        .context("failed to run ffprobe")?;
+    if !output.status.success() {
+        bail!("ffprobe failed: {}", String::from_utf8_lossy(&output.stderr).trim());
+    }
+    Ok(serde_json::from_slice(&output.stdout)?)
 }
 
 /// Where ffprobe is: `NOTVID_FFPROBE`, then `ffprobe` on PATH, then the usual Homebrew places.

@@ -1,8 +1,12 @@
+import type { MediaKind } from "../api/types";
 import { timecode } from "../shared/format";
 import { canDictate } from "../voice/useDictation";
 import type { useVolume } from "./useVolume";
 
 interface Props {
+  media: MediaKind;
+  /** For an image: its size, shown in place of the time. */
+  pictureSize: { w: number; h: number } | null;
   playing: boolean;
   time: number;
   duration: number;
@@ -17,11 +21,29 @@ interface Props {
   onComment: () => void;
 }
 
-/** Glass bar at the bottom of the video: step, play, volume, time, frame number, and "Comment…". */
+/**
+ * Glass bar at the bottom of the video: step, play, volume, time, frame number, and "Comment…".
+ * A sound has no frame number (and the arrows step 0.1 s); an image has only its size and "Comment…".
+ */
 export function PlayBar(p: Props) {
+  if (p.media === "image") {
+    // While the comment box floats next to a drawing, there's nothing left to show here.
+    if (!p.showCommentButton) return null;
+    return (
+      <div className="glass playbar">
+        {p.pictureSize && (
+          <span className="timecode mono size">
+            {p.pictureSize.w}×{p.pictureSize.h}
+          </span>
+        )}
+        <CommentPill {...p} />
+      </div>
+    );
+  }
+  const stepUnit = p.media === "audio" ? "0.1 s" : "frame";
   return (
     <div className="glass playbar">
-      <button className="icon" title="Previous frame (←)" onClick={() => p.onStep(-1)}>
+      <button className="icon" title={`Back ${stepUnit} (←)`} onClick={() => p.onStep(-1)}>
         <svg viewBox="0 0 24 24">
           <path d="M15 6l-6 6 6 6" />
         </svg>
@@ -29,7 +51,7 @@ export function PlayBar(p: Props) {
       <button className="play" title="Play / pause (Space)" onClick={p.onTogglePlay}>
         <svg viewBox="0 0 24 24">{p.playing ? <path d="M8 5v14M16 5v14" /> : <path d="M7 4.5v15l13-7.5z" className="solid" />}</svg>
       </button>
-      <button className="icon" title="Next frame (→)" onClick={() => p.onStep(1)}>
+      <button className="icon" title={`Forward ${stepUnit} (→)`} onClick={() => p.onStep(1)}>
         <svg viewBox="0 0 24 24">
           <path d="M9 6l6 6-6 6" />
         </svg>
@@ -38,14 +60,18 @@ export function PlayBar(p: Props) {
       <span className="timecode mono">
         {timecode(p.time)} <span className="dim">/ {timecode(p.duration)}</span>
       </span>
-      <span className="frame-no mono">f {p.frame}</span>
-      {p.showCommentButton && (
-        <button className="comment-pill" onClick={p.onComment} disabled={!p.canComment} title={canDictate ? "Comment (C) · hold R to speak a note" : "Comment (C)"}>
-          <span>{p.canComment ? p.commentLabel : "Reload the new version to comment"}</span>
-          <kbd>C</kbd>
-        </button>
-      )}
+      {p.media === "video" && <span className="frame-no mono">f {p.frame}</span>}
+      {p.showCommentButton && <CommentPill {...p} />}
     </div>
+  );
+}
+
+function CommentPill(p: Props) {
+  return (
+    <button className="comment-pill" onClick={p.onComment} disabled={!p.canComment} title={canDictate ? "Comment (C) · hold R to speak a note" : "Comment (C)"}>
+      <span>{p.canComment ? p.commentLabel : "Reload the new version to comment"}</span>
+      <kbd>C</kbd>
+    </button>
   );
 }
 

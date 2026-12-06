@@ -1,12 +1,14 @@
 # NotVid
 
-Review AI-made videos and send frame-accurate notes back to your coding agent.
+Review AI-made videos (and images and sounds) and send frame-accurate notes back to your coding agent.
 
 An agent renders a video (HyperFrames, Remotion, ffmpeg…) and opens it in NotVid. You watch it in your browser and leave notes:
 
 - on a **frame**, with arrows, boxes and circles drawn on the picture,
 - on a **time range**, dragged on the timeline,
 - on the **whole video**.
+
+Images and sounds work too. Put PNG, JPEG, WebP, GIF, AVIF or BMP images next to the videos and draw on them to point at an area. Put MP3, WAV, OGG, Opus, M4A, AAC or FLAC sounds there and leave notes on a moment or a stretch of the waveform.
 
 You can also speak a note: hold **R** (or click the mic in a comment box) and talk. Hold R while the video plays and the note covers the part you talked over. This uses the browser's speech recognition, so it works in Chrome, Edge and Safari but not Firefox; Chrome sends the audio to Google to turn it into text.
 
@@ -71,7 +73,7 @@ When you've finished reviewing, press **Done** at the top right. It tells a wait
 ./scripts/make-samples.sh
 ```
 
-Makes two test videos in `samples/` with the frame number burned in (needs ffmpeg).
+Makes test files in `samples/` (needs ffmpeg): two videos with the frame number burned in, three images (PNG, JPEG, WebP) and three sounds (MP3, WAV, OGG).
 
 ```bash
 cargo run -p notvid -- samples --port 4747 --no-open

@@ -29,7 +29,7 @@ pub use store::Store;
 /// Shared helpers for tests (compiled only for `cargo test`).
 #[cfg(test)]
 mod test_support {
-    use crate::model::{Project, Version, Video};
+    use crate::model::{MediaKind, Project, Version, Video};
 
     /// A project with `intro.mp4`: one version, 24 s at 30 fps.
     pub fn project_with_one_video() -> Project {
@@ -48,7 +48,7 @@ mod test_support {
             time_map_source: None,
         };
         let mut project = Project::default();
-        project.videos.push(Video::new("intro.mp4".into(), version));
+        project.videos.push(Video::new("intro.mp4".into(), MediaKind::Video, version));
         project
     }
 }

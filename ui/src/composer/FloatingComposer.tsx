@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import type { MediaKind } from "../api/types";
 import type { Box } from "../drawing/geometry";
 import { shapeKinds } from "../drawing/geometry";
 import type { Draft } from "../review/useDraft";
@@ -8,6 +9,8 @@ import { MicButton, type Mic } from "../voice/MicButton";
 import { placeNextToShape, type Size } from "./placement";
 
 interface Props {
+  /** Video or image (a sound has nothing to draw on). */
+  media: MediaKind;
   draft: Draft;
   frame: number;
   fps: number;
@@ -20,7 +23,7 @@ interface Props {
 }
 
 /** The comment box right next to a drawn shape. It follows the shape while you move it. */
-export function FloatingComposer({ draft, frame, fps, shapeBox, stage, saving, onSave, mic }: Props) {
+export function FloatingComposer({ media, draft, frame, fps, shapeBox, stage, saving, onSave, mic }: Props) {
   const comment = draft.comment!;
   const boxRef = useRef<HTMLDivElement>(null);
   const [boxHeight, setBoxHeight] = useState(128);
@@ -35,7 +38,7 @@ export function FloatingComposer({ draft, frame, fps, shapeBox, stage, saving, o
   return (
     <div ref={boxRef} className={`panel floating-composer ${side}`} style={{ left, top, width, ["--tip" as string]: `${tipX}px` }}>
       <div className="fc-head mono">
-        Frame {frame} · {timecode(frame / fps)} · {shapeKinds(draft.shapes)}
+        {media === "image" ? "Area" : `Frame ${frame} · ${timecode(frame / fps)}`} · {shapeKinds(draft.shapes)}
       </div>
       <CommentTextarea
         value={comment.text}

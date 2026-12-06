@@ -9,6 +9,8 @@ export interface NewRenderNotice {
   moved: number;
   /** No time map from the agent, so the moves are guesses. */
   unsure: boolean;
+  /** The file is an image: notes are flagged because the picture changed shape, not its timing. */
+  isImage: boolean;
 }
 
 /** How long the "now showing v3" notice stays up. */
@@ -32,7 +34,7 @@ export function useFollowNewRenders(options: {
   useEffect(() => {
     if (!isOutdated || !video || !newest || isEditing) return;
     showVersion(video.file, newest.v);
-    setNotice({ file: video.file, v: newest.v, moved: countMovedNotes(video, newest.v), unsure: !newest.timeMapSource });
+    setNotice({ file: video.file, v: newest.v, moved: countMovedNotes(video, newest.v), unsure: !newest.timeMapSource, isImage: video.media === "image" });
   }, [isOutdated, video, newest, isEditing, showVersion]);
 
   useEffect(() => {

@@ -1,23 +1,40 @@
 //! Moving a note from one render onto the next.
 
 use crate::model::{Anchor, Confidence, NoteKind, Segment, Version};
-use crate::time::frame_at;
+use crate::time::frame_for;
 use crate::timemap::{map_range, map_time};
 
+/// A sound has no frames: lengths this close count as the same.
+const SAME_LENGTH_WITHOUT_FRAMES: f64 = 0.02;
+
 /// How sure we can be about note positions on a new render.
+/// - The picture changed shape (say, an image was cropped) → `Unconfirmed`:
+///   drawings may no longer sit on what they pointed at.
 /// - The agent reported a time map → `Agent`.
 /// - The length didn't change (within one frame) → `Same`.
 /// - Otherwise → `Unconfirmed`: the reviewer should check.
 pub(super) fn confidence_for_new_render(previous: &Version, next: &Version, has_time_map: bool) -> Confidence {
-    let one_frame = 1.0 / previous.fps.max(1.0);
-    let same_length = (next.duration - previous.duration).abs() <= one_frame;
-    if has_time_map {
+    let tolerance = if previous.fps > 0.0 { 1.0 / previous.fps } else { SAME_LENGTH_WITHOUT_FRAMES };
+    let same_length = (next.duration - previous.duration).abs() <= tolerance;
+    if !same_shape(previous, next) {
+        Confidence::Unconfirmed
+    } else if has_time_map {
         Confidence::Agent
     } else if same_length {
         Confidence::Same
     } else {
         Confidence::Unconfirmed
     }
+}
+
+/// Same width-to-height ratio (to 1%), so 0–1 drawing coordinates still point at the same place.
+/// A size we couldn't read (0) counts as the same.
+fn same_shape(previous: &Version, next: &Version) -> bool {
+    if previous.width == 0 || previous.height == 0 || next.width == 0 || next.height == 0 {
+        return true;
+    }
+    let ratio = |version: &Version| version.width as f64 / version.height as f64;
+    (ratio(previous) / ratio(next) - 1.0).abs() < 0.01
 }
 
 /// Where a note at `from` lands on the new render.
@@ -37,7 +54,7 @@ pub(super) fn move_anchor(
     let Some(map) = time_map else {
         // No time map: the note keeps its times. Recount the frame, in case the fps changed.
         return Anchor {
-            frame: from.t.map(|t| frame_at(t, fps)),
+            frame: from.t.and_then(|t| frame_for(t, fps)),
             confidence: keep_warning(from, confidence),
             ..*from // `..*from` copies every other field from `from`
         };
@@ -47,7 +64,7 @@ pub(super) fn move_anchor(
         NoteKind::Frame => match from.t.and_then(|t| map_time(map, t)) {
             Some(t) => Anchor {
                 t: Some(t),
-                frame: Some(frame_at(t, fps)),
+                frame: frame_for(t, fps),
                 confidence: keep_warning(from, Confidence::Agent),
                 ..Anchor::default()
             },
@@ -104,6 +121,43 @@ mod tests {
         let after_cut = Anchor { start: Some(12.0), end: Some(14.0), ..Default::default() };
         let moved = move_anchor(NoteKind::Range, &after_cut, Some(&map), Confidence::Agent, fps);
         assert!((moved.start.unwrap() - 7.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_reshaped_picture_needs_a_check() {
+        let version = |width, height, duration| Version {
+            v: 1,
+            hash: String::new(),
+            duration,
+            fps: 0.0,
+            width,
+            height,
+            codec: None,
+            seen_at: String::new(),
+            size: 0,
+            mtime: 0,
+            time_map: None,
+            time_map_source: None,
+        };
+        let image = version(1200, 800, 0.0);
+        assert_eq!(confidence_for_new_render(&image, &version(600, 400, 0.0), false), Confidence::Same, "only smaller");
+        assert_eq!(
+            confidence_for_new_render(&image, &version(800, 800, 0.0), false),
+            Confidence::Unconfirmed,
+            "cropped"
+        );
+
+        let sound = version(0, 0, 12.0);
+        assert_eq!(confidence_for_new_render(&sound, &version(0, 0, 12.01), false), Confidence::Same);
+        assert_eq!(confidence_for_new_render(&sound, &version(0, 0, 9.0), false), Confidence::Unconfirmed);
+    }
+
+    #[test]
+    fn audio_notes_have_no_frame() {
+        let from = Anchor { t: Some(4.0), ..Default::default() };
+        let map = cut(12.0, 1.0, 2.0).unwrap();
+        let moved = move_anchor(NoteKind::Frame, &from, Some(&map), Confidence::Agent, 0.0);
+        assert_eq!((moved.t, moved.frame), (Some(3.0), None));
     }
 
     #[test]

@@ -4,7 +4,7 @@ use anyhow::Result;
 use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, Debouncer, RecommendedCache, new_debouncer};
 use notvid_core::Store;
-use notvid_core::folder::{is_video, sync_folder};
+use notvid_core::folder::{is_media, sync_folder};
 use notvid_core::store::{DATA_DIR, NOTES_FILE};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ fn on_files_changed(store: &Store, changes: &broadcast::Sender<u64>, paths: &[&P
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if name == NOTES_FILE {
             notes_file_changed = true;
-        } else if !name.starts_with('.') && is_video(name) && !videos.contains(path) {
+        } else if !name.starts_with('.') && is_media(name) && !videos.contains(path) {
             videos.push(path.to_path_buf());
         }
     }

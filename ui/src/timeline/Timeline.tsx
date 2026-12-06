@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import type { Note, PlacedNote } from "../api/types";
+import type { MediaKind, Note, PlacedNote } from "../api/types";
 import type { TimeRange } from "../review/types";
 import { clamp } from "../shared/dom";
 import { useElementSize } from "../shared/useElementSize";
@@ -9,10 +9,13 @@ import { Ruler } from "./Ruler";
 import { BAR_GAP, STRIP_HEIGHT } from "./sizes";
 import { ThumbnailStrip } from "./ThumbnailStrip";
 import { useSettled, useThumbnails } from "./useThumbnails";
+import { useWaveform } from "./useWaveform";
 import { useTimelineDrag } from "./useTimelineDrag";
 
 interface Props {
   src: string | null;
+  /** Video or audio (images have no timeline). */
+  media: MediaKind;
   duration: number;
   time: number;
   aspect: number;
@@ -34,7 +37,7 @@ interface Props {
 /**
  * Under the video, top to bottom:
  * - the ruler (drag to scrub),
- * - the thumbnail strip (click to jump, drag to pick a range; pins for frame notes),
+ * - the thumbnail strip, or a sound's waveform (click to jump, drag to pick a range; pins for frame notes),
  * - range tracks (drag a bar to move it, drag its ends to resize).
  */
 export function Timeline(p: Props) {
@@ -46,7 +49,9 @@ export function Timeline(p: Props) {
   const thumbnailWidth = STRIP_HEIGHT * p.aspect;
   const settledWidth = useSettled(width, 250);
   const thumbnailCount = settledWidth ? Math.max(1, Math.ceil(settledWidth / thumbnailWidth)) : 0;
-  const thumbnails = useThumbnails(p.src, p.duration, thumbnailCount, p.aspect);
+  const isAudio = p.media === "audio";
+  const thumbnails = useThumbnails(isAudio ? null : p.src, p.duration, thumbnailCount, p.aspect);
+  const peaks = useWaveform(isAudio ? p.src : null);
 
   // Which bar was edited last, so it (and only it) can move to a new track.
   const lastEdited = useRef<string | null>(null);
@@ -90,6 +95,7 @@ export function Timeline(p: Props) {
       <div className={`track-area${picking ? " picking" : ""}`} ref={areaRef}>
         <ThumbnailStrip
           thumbnails={thumbnails}
+          waveform={isAudio ? { peaks } : undefined}
           thumbnailWidth={thumbnailWidth}
           activeBar={activeBar}
           range={p.range}

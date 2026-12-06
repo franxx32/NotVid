@@ -4,8 +4,10 @@ import { type RefObject, useEffect, useState } from "react";
  * What the <video> is doing: current time, playing or not, length and picture size.
  * The time updates on every frame shown, using `requestVideoFrameCallback`
  * where the browser has it (much more often than the `timeupdate` event).
+ * A sound has no frames to call back on (`hasFrames` false): then the time is
+ * read on every screen refresh while it plays.
  */
-export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string) {
+export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string, hasFrames = true) {
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -18,7 +20,13 @@ export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string) {
     let stopped = false;
     /** Start time of the frame on screen, from the browser's frame callback. */
     let shown: number | null = null;
-    const hasRVFC = typeof (v as { requestVideoFrameCallback?: unknown }).requestVideoFrameCallback === "function";
+    const hasRVFC = hasFrames && typeof (v as { requestVideoFrameCallback?: unknown }).requestVideoFrameCallback === "function";
+    /** Without frame callbacks: read the time on each screen refresh while playing. */
+    let refresh = 0;
+    const followWhilePlaying = () => {
+      setT(v.currentTime);
+      if (!v.paused && !stopped) refresh = requestAnimationFrame(followWhilePlaying);
+    };
     const onFrame = (_now: number, meta: VideoFrameCallbackMetadata) => {
       shown = meta.mediaTime;
       setT(meta.mediaTime);
@@ -27,7 +35,13 @@ export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string) {
     if (hasRVFC) handle = v.requestVideoFrameCallback(onFrame);
 
     const sync = () => setT(v.currentTime);
-    const onPlay = () => setPlaying(true);
+    const onPlay = () => {
+      setPlaying(true);
+      if (!hasRVFC) {
+        cancelAnimationFrame(refresh);
+        refresh = requestAnimationFrame(followWhilePlaying);
+      }
+    };
     // When playback pauses, currentTime can already be a frame past the picture on
     // screen. Seek to the frame you are actually looking at, so notes land on it.
     const onPause = () => {
@@ -51,6 +65,7 @@ export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string) {
     return () => {
       stopped = true;
       if (hasRVFC) v.cancelVideoFrameCallback(handle);
+      cancelAnimationFrame(refresh);
       v.removeEventListener("play", onPlay);
       v.removeEventListener("pause", onPause);
       v.removeEventListener("seeked", sync);
@@ -58,7 +73,7 @@ export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string) {
       v.removeEventListener("durationchange", onMeta);
       v.removeEventListener("timeupdate", sync);
     };
-  }, [ref, src]);
+  }, [ref, src, hasFrames]);
 
   return { t, playing, duration, size };
 }

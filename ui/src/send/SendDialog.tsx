@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { NoteKind, Project } from "../api/types";
+import { filesWord, kindLabel, mediaOf } from "../model/media";
 import { isOpen } from "../model/notes";
 import { plural } from "../shared/format";
 
@@ -79,7 +80,9 @@ function SendForm({ project, agentWaiting, message, setMessage, error, sending, 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => textareaRef.current?.focus({ preventScroll: true }), []);
 
-  const videos = project.videos.map((video) => ({ file: video.file, notes: video.notes.filter(isOpen) })).filter((video) => video.notes.length > 0);
+  const videos = project.videos
+    .map((video) => ({ file: video.file, media: mediaOf(video), notes: video.notes.filter(isOpen) }))
+    .filter((video) => video.notes.length > 0);
   const total = videos.reduce((sum, video) => sum + video.notes.length, 0);
   const snapshots = videos.reduce((sum, video) => sum + video.notes.filter((note) => note.snapshot).length, 0);
 
@@ -87,7 +90,7 @@ function SendForm({ project, agentWaiting, message, setMessage, error, sending, 
     <>
       <h2>Send to agent</h2>
       <p className="lead">
-        {plural(total, "open note")} in {plural(videos.length, "video")}.{" "}
+        {plural(total, "open note")} in {plural(videos.length, filesWord(project.videos))}.{" "}
         {agentWaiting ? "Your agent is waiting and gets them right away." : "No agent is waiting yet; it picks these up when it runs notvid review."}
       </p>
       <ul className="send-list">
@@ -99,7 +102,7 @@ function SendForm({ project, agentWaiting, message, setMessage, error, sending, 
                 const count = video.notes.filter((note) => note.kind === kind).length;
                 return count ? (
                   <span key={kind} className={`badge ${kind}`}>
-                    {count} {kind === "video" ? "whole" : kind}
+                    {count} {kind === "video" ? "whole" : kindLabel(kind, video.media).toLowerCase()}
                   </span>
                 ) : null;
               })}
@@ -108,7 +111,7 @@ function SendForm({ project, agentWaiting, message, setMessage, error, sending, 
         ))}
       </ul>
       <label className="field">
-        <span>A note for all videos (optional)</span>
+        <span>A note for all {filesWord(project.videos)}s (optional)</span>
         <textarea
           ref={textareaRef}
           rows={3}

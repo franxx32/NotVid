@@ -1,30 +1,50 @@
-//! Video files on disk.
+//! The files under review (videos, images, sounds) on disk.
 
+use crate::model::MediaKind;
 use anyhow::Result;
 use std::fs;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mov", "m4v", "webm", "mkv", "avi"];
+/// Pictures a browser can show. Not SVG: opened from our own address, an SVG
+/// could run scripts with the reviewer's sign-in.
+pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "avif", "bmp"];
+pub const AUDIO_EXTENSIONS: &[&str] = &["mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac"];
 
-/// Does this file name end in a video extension? (Case doesn't matter.)
-pub fn is_video(file_name: &str) -> bool {
-    let extension = Path::new(file_name).extension().and_then(|e| e.to_str());
-    match extension {
-        Some(ext) => VIDEO_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()),
-        None => false,
+/// What kind of file this name is, from its extension (case doesn't matter).
+/// `None` for files NotVid doesn't review.
+///
+/// The extension decides, not what ffprobe finds inside: an MP3 with cover art
+/// has a picture stream, but it's still a sound.
+pub fn media_kind(file_name: &str) -> Option<MediaKind> {
+    let extension = Path::new(file_name).extension()?.to_str()?.to_ascii_lowercase();
+    let extension = extension.as_str();
+    if VIDEO_EXTENSIONS.contains(&extension) {
+        Some(MediaKind::Video)
+    } else if IMAGE_EXTENSIONS.contains(&extension) {
+        Some(MediaKind::Image)
+    } else if AUDIO_EXTENSIONS.contains(&extension) {
+        Some(MediaKind::Audio)
+    } else {
+        None
     }
 }
 
-/// Names of the video files directly inside `dir` (not in subfolders), sorted.
+/// Is this a file NotVid reviews (a video, an image or a sound)?
+pub fn is_media(file_name: &str) -> bool {
+    media_kind(file_name).is_some()
+}
+
+/// Names of the files to review directly inside `dir` (not in subfolders), sorted.
 /// Hidden files (starting with `.`) are skipped.
-pub fn list_videos(dir: &Path) -> Result<Vec<String>> {
+pub fn list_media(dir: &Path) -> Result<Vec<String>> {
     let mut names = Vec::new();
     for entry in fs::read_dir(dir)? {
         let Ok(entry) = entry else { continue };
         let is_file = entry.file_type().map(|kind| kind.is_file()).unwrap_or(false);
         let Ok(name) = entry.file_name().into_string() else { continue };
-        if is_file && !name.starts_with('.') && is_video(&name) {
+        if is_file && !name.starts_with('.') && is_media(&name) {
             names.push(name);
         }
     }
@@ -66,9 +86,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detects_video_files() {
-        assert!(is_video("a.MP4"));
-        assert!(is_video("b.mov"));
-        assert!(!is_video("notvid.json"));
+    fn tells_videos_images_and_sounds_apart() {
+        assert_eq!(media_kind("a.MP4"), Some(MediaKind::Video));
+        assert_eq!(media_kind("b.mov"), Some(MediaKind::Video));
+        assert_eq!(media_kind("poster.JPG"), Some(MediaKind::Image));
+        assert_eq!(media_kind("cover.jpeg"), Some(MediaKind::Image));
+        assert_eq!(media_kind("frame.webp"), Some(MediaKind::Image));
+        assert_eq!(media_kind("song.mp3"), Some(MediaKind::Audio));
+        assert_eq!(media_kind("take.wav"), Some(MediaKind::Audio));
+        assert_eq!(media_kind("voice.ogg"), Some(MediaKind::Audio));
+        assert_eq!(media_kind("logo.svg"), None);
+        assert_eq!(media_kind("notvid.json"), None);
+        assert_eq!(media_kind("README"), None);
+        assert!(!is_media("notvid.json"));
     }
 }

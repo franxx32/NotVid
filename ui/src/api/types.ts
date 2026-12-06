@@ -1,7 +1,13 @@
 // The data the server sends. These mirror the Rust types in
 // crates/notvid-core/src/model/ (see note.rs, video.rs, project.rs).
 
+/**
+ * What a note is on. On an image, "frame" is an area of the picture (no time);
+ * on audio, it's a moment (a time, no drawing). "video" is the whole file.
+ */
 export type NoteKind = "frame" | "range" | "video";
+/** What kind of file is under review. */
+export type MediaKind = "video" | "image" | "audio";
 export type NoteStatus = "open" | "fixed" | "accepted";
 /** How sure we are about a note's position on a newer version. */
 export type Confidence = "same" | "agent" | "unconfirmed" | "removed";
@@ -42,7 +48,7 @@ export interface TimeMapSegment {
   new: [number, number];
 }
 
-/** One render of a video file. */
+/** One render of a file. Images have no duration or fps (0); audio has no fps or size (0). */
 export interface Version {
   v: number;
   hash: string;
@@ -56,8 +62,11 @@ export interface Version {
   timeMapSource?: string;
 }
 
+/** A file under review (the JSON calls them all "videos"). */
 export interface Video {
   file: string;
+  /** Left out for videos. */
+  media?: MediaKind;
   versions: Version[];
   notes: Note[];
   missing?: boolean;

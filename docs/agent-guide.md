@@ -2,6 +2,8 @@
 
 You made a video (with HyperFrames, Remotion, ffmpeg, or anything else). NotVid lets a person watch it and leave notes on exact frames, time ranges, or the whole video. You read the notes, fix the video, re-render, and mark each note fixed.
 
+It works the same way for **images** (PNG, JPEG, WebP, GIF, AVIF, BMP: notes on an area of the picture) and **sounds** (MP3, WAV, OGG, Opus, M4A, AAC, FLAC: notes on a moment or a time range). See [Images and sounds](#images-and-sounds).
+
 This guide is also built into the program: `npx notvid guide` prints it.
 
 ## Install
@@ -40,7 +42,7 @@ npx notvid review ./out --wait --timeout 540
 - **Never run plain `npx notvid` yourself:** it keeps the server running until Ctrl-C (or the person clicks Done), so your command would never finish. `review --wait` starts the server, waits, and stops it.
 - Exit codes: `0` notes sent or review finished (printed on stdout), `3` timed out. On `3`, run the same command again to keep waiting. Nothing is lost: notes are saved as the person writes them. While you're not waiting, the page says NotVid stopped, and it reconnects by itself when you run `review` again (it doesn't open a second tab).
 - People take minutes to review. If your tool calls have a time limit, set `--timeout` a little under it (e.g. `540` for a 10-minute limit) and repeat on exit code 3, or run the command in the background and wait for it.
-- Add `--json` for machine-readable output (below). Add `--no-open` to not open a browser (e.g. on a remote machine); the command prints the link, and the person must open that exact link.
+- Add `--json` for machine-readable output (below). Add `--no-open` to not open a browser (e.g. on a remote machine); the command prints the address (`http://127.0.0.1:<port>/`) for the person to open.
 - Tell the person what you're doing, e.g. "I've opened the video in NotVid. Leave notes and click Send to agent when you're done."
 
 ## 2. Read the notes
@@ -50,7 +52,7 @@ Text output (the default):
 ```
 ✓ Feedback received — 3 open notes in 1 video
 
-  Note for all videos: Keep the colours, only fix what I marked.
+  Note for all files: Keep the colours, only fix what I marked.
 
   intro.mp4 (v3, 23.00 s)
     n2   range  00:02.94–00:09.75    Too slow
@@ -63,7 +65,7 @@ Text output (the default):
 - **frame** notes point at one frame: time in seconds and the frame number (`f40`, counted from 0). **range** notes cover start–end. **video** notes are about the whole video.
 - Times are on the **current** render (`v3` here), even if the note was written on an older one.
 - `↳ .notvid/snapshots/n4.png` is a PNG of that frame with the person's drawing on it (circles, boxes, arrows, pen). **Look at it**: the drawing shows what the note means ("this", "here"). The path is relative to the videos folder.
-- "Note for all videos" is a general instruction from the person; apply it everywhere.
+- "Note for all files" is a general instruction from the person; apply it everywhere.
 - `(position unconfirmed)`: the video's length changed without a `retime`, so the note may point at the wrong moment now. Check it. `(this moment was cut)`: the part the note was on no longer exists.
 
 JSON output (`--json`):
@@ -91,6 +93,35 @@ JSON output (`--json`):
 Optional fields are left out when empty. `confidence` may appear: `same` (length unchanged), `agent` (moved by your `retime`), `unconfirmed`, or `removed`.
 
 Any time later, `npx notvid list` prints the open notes again (`--all` includes fixed ones, `--json` for JSON). The full data is in `notvid.json` in the folder; read it, but **don't edit it by hand**: use the commands, which lock the file and keep it valid.
+
+## Images and sounds
+
+The folder can hold images and sounds next to videos. Each shows up with `"media": "image"` or `"media": "audio"` in `--json` and in `notvid.json` (videos leave `media` out). Notes keep the same three kinds, so the JSON reads the same, but they mean slightly different things:
+
+| Kind | Video | Image | Sound |
+|---|---|---|---|
+| `frame` | one frame: `t` + `frame`, drawings | an **area** of the picture: drawings and snapshot, no `t` | a **moment**: `t` only (no `frame`, no drawings) |
+| `range` | `start`–`end` | (none) | `start`–`end` |
+| `video` | the whole video | the whole image | the whole sound |
+
+The text output uses those words:
+
+```
+  poster.png (image, v1, 1200×800)
+    n7   area   on the picture       Title is cut off
+                                     ↳ .notvid/snapshots/n7.png · rect
+
+  voice.mp3 (audio, v2, 41.20 s)
+    n8   moment 00:12.34             Mouth click
+    n9   range  00:20.00–00:24.50    Music too loud under the voice
+    n10  whole  whole sound          Normalise to -16 LUFS
+```
+
+- For an image, `fps` and `duration` are `0`; `width` and `height` are its size. Always **look at the snapshot** of an area note: the drawing is the only "where".
+- For a sound, `fps`, `width` and `height` are `0`. Times are seconds, to the hundredth.
+- `retime` works for sounds the same way as for videos. Images have no timing: `retime` refuses them.
+- If you crop an image or change its width-to-height ratio, its area notes are marked `(position unconfirmed)`, since the drawings may no longer sit on the same thing. Resizing without changing the ratio is fine.
+- SVG files aren't reviewed (a browser can run scripts inside an SVG). Export a PNG to review it.
 
 ## 3. Report timing changes (only if timing changes)
 
@@ -137,7 +168,7 @@ With `--json`, the report has `"done": true`. Stop the loop: don't run `review -
 
 - Never edit `notvid.json` or files in `.notvid/` by hand.
 - Never run plain `npx notvid` (it doesn't return); use `review --wait`.
-- Look at snapshots for frame notes before changing anything.
+- Look at snapshots for frame and area notes before changing anything.
 - Report cuts and speed changes with `retime` before re-rendering.
 - Keep file names stable between renders.
 - `.notvid/` holds snapshots, a lock file and server details; add `.notvid/` to `.gitignore` if the folder is in git. `notvid.json` can be committed if the person wants the review history.

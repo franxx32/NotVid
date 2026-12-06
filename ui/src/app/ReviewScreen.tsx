@@ -4,6 +4,7 @@ import type { Note, Shape } from "../api/types";
 import type { useServerState } from "../api/useServerState";
 import { DEFAULT_TOOL, type Tool } from "../drawing/tools";
 import { frameAt } from "../model/frames";
+import { AUDIO_ARROW_STEP, AUDIO_STEPS_PER_SECOND, mediaOf, NOTE_KINDS } from "../model/media";
 import { countMovedNotes, cutsIn, isOpen, openNoteCount, placeNotes, savedShapesOn } from "../model/notes";
 import { type NoteFilter, NotesPanel } from "../notes/NotesPanel";
 import { Player } from "../player/Player";
@@ -29,7 +30,7 @@ import { useHoldToTalk } from "../voice/useHoldToTalk";
 import { ErrorBanner, OutdatedBanner, StoppedBanner, SwitchedBanner } from "./Banners";
 import { TopBar } from "./TopBar";
 
-/** A range spoken on a playing video is at least this long, so a quick press still makes a visible bar. */
+/** A range spoken on a playing video or sound is at least this long, so a quick press still makes a visible bar. */
 const MIN_TALK_SECONDS = 0.5;
 
 interface Props {
@@ -39,7 +40,8 @@ interface Props {
 }
 
 /**
- * The review: videos on the left, the player and timeline in the middle, notes on the right.
+ * The review: files on the left, the player and timeline in the middle, notes on the right.
+ * A file is a video, an image (no timeline, no playing) or a sound (no picture, no drawing).
  * This component connects the pieces; the logic lives in the `review/` hooks.
  */
 export function ReviewScreen({ server, theme, onThemeChange }: Props) {
@@ -50,15 +52,24 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   // ---------- what's on screen ----------
   const current = useCurrentVideo(videos);
   const { video, version, newest, isOutdated } = current;
-  const fps = version?.fps || 30;
+  const media = mediaOf(video);
+  // A sound has no frames; the page counts it in hundredths of a second (see model/media.ts).
+  const fps = media === "audio" ? AUDIO_STEPS_PER_SECOND : version?.fps || 30;
   const src = video && !video.missing && version ? `/media/${encodeURIComponent(video.file)}?v=${version.v}` : null;
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const clock = useClock(videoRef, src ?? "");
+  const imageRef = useRef<HTMLImageElement>(null);
+  /** The image's size, once it has loaded (ffprobe may not have told us). */
+  const [imageSize, setImageSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => setImageSize(null), [src]);
+  const clock = useClock(videoRef, src ?? "", media === "video");
   const playback = usePlayback(videoRef, fps);
+  /** ← / →: a frame of a video, a tenth of a second of a sound. */
+  const step = media === "audio" ? (steps: number) => playback.step(steps * AUDIO_ARROW_STEP) : playback.step;
   const duration = clock.duration || version?.duration || 0;
   const frame = frameAt(clock.t, fps);
-  const aspect = version?.width && version.height ? version.width / version.height : clock.size ? clock.size.w / clock.size.h : 16 / 9;
+  const pictureSize = media === "image" ? (imageSize ?? (version?.width ? { w: version.width, h: version.height } : null)) : clock.size;
+  const aspect = version?.width && version.height ? version.width / version.height : pictureSize ? pictureSize.w / pictureSize.h : 16 / 9;
 
   useEffect(() => {
     if (state) document.title = `${state.name} · NotVid`;
@@ -104,6 +115,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     version,
     fps,
     videoRef,
+    imageRef,
     draft,
     seek: playback.seek,
     setActiveNote: setActiveNoteId,
@@ -125,6 +137,9 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     draft.discard();
     setActiveNoteId(null);
     setEditingNoteId(null);
+    // An image has no range notes: don't keep a filter that would hide everything.
+    const next = videos.find((candidate) => candidate.file === file);
+    if (filter !== "all" && !NOTE_KINDS[mediaOf(next)].includes(filter)) setFilter("all");
   }
 
   /** A note clicked on the timeline: jump there, and open its text for editing if it's still open. */
@@ -204,18 +219,18 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     : null;
 
   /**
-   * R went down. On a paused video: open the comment box (as C does) and listen.
-   * On a playing video: keep playing, and grow a range from here until R comes up.
+   * R went down. On a paused video or sound, or an image: open the comment box (as C does) and listen.
+   * On a playing video or sound: keep playing, and grow a range from here until R comes up.
    */
   function startTalking() {
     const player = videoRef.current;
-    if (!canComment || !player) return;
+    if (!canComment || (!player && media !== "image")) return;
     if (!dictation.supported) {
       showToast("Speaking notes needs Chrome, Edge or Safari.");
       return;
     }
     setEditingNoteId(null);
-    if (player.paused) {
+    if (!player || player.paused) {
       openComment();
       dictateIntoComment(draft.comment?.text ?? "");
       return;
@@ -264,9 +279,10 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   const deletableNote = activeNote?.status === "open" && !draft.isPending ? activeNote : null;
   useKeyboardShortcuts({
     disabled: sendOpen || doneOpen || finished !== null,
-    fps,
     togglePlay: playback.togglePlay,
-    step: playback.step,
+    // Shift+arrow moves by `fps` steps: a second of a video; ten tenths of a second of a sound.
+    fps: media === "audio" ? AUDIO_STEPS_PER_SECOND / AUDIO_ARROW_STEP : fps,
+    step,
     openComment,
     deleteSelected: selectedShape !== null ? () => draft.removeShape(selectedShape) : deletableNote ? () => notes.deleteNote(deletableNote) : null,
     escape,
@@ -306,14 +322,19 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
 
           <section className="panel player-card">
             <Player
+              media={media}
               videoRef={videoRef}
+              imageRef={imageRef}
               src={src}
+              fileName={video?.file ?? null}
+              codec={version?.codec}
               missing={!!video?.missing}
               fps={fps}
               time={clock.t}
               duration={duration}
               playing={clock.playing}
-              pictureSize={clock.size}
+              pictureSize={pictureSize}
+              onImageSize={setImageSize}
               tool={tool}
               onToolChange={chooseTool}
               draft={draft}
@@ -326,29 +347,33 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
               onSaveComment={notes.saveComment}
               mic={commentMic}
               onTogglePlay={playback.togglePlay}
-              onStep={playback.step}
+              onStep={step}
             />
-            <Timeline
-              src={src}
-              duration={duration}
-              time={clock.t}
-              aspect={aspect}
-              placed={notesOnTimeline}
-              cuts={cuts}
-              range={draft.range}
-              setRange={draft.setRange}
-              activeNoteId={activeNoteId}
-              onSeek={playback.seek}
-              onPickNote={openNoteFromTimeline}
-              onMoveNote={notes.moveRange}
-              onDeleteNote={notes.deleteNote}
-              canEdit={canComment}
-              onRangePicked={onRangePicked}
-            />
+            {media !== "image" && (
+              <Timeline
+                media={media}
+                src={src}
+                duration={duration}
+                time={clock.t}
+                aspect={aspect}
+                placed={notesOnTimeline}
+                cuts={cuts}
+                range={draft.range}
+                setRange={draft.setRange}
+                activeNoteId={activeNoteId}
+                onSeek={playback.seek}
+                onPickNote={openNoteFromTimeline}
+                onMoveNote={notes.moveRange}
+                onDeleteNote={notes.deleteNote}
+                canEdit={canComment}
+                onRangePicked={onRangePicked}
+              />
+            )}
           </section>
         </main>
 
         <NotesPanel
+          media={media}
           placed={placed}
           fps={fps}
           showResolved={showResolved}

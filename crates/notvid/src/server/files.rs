@@ -5,7 +5,7 @@ use axum::body::Body;
 use axum::extract::{Path as UrlPath, Request, State};
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use notvid_core::folder::is_video;
+use notvid_core::folder::is_media;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
@@ -17,10 +17,10 @@ use tower_http::services::ServeFile;
 #[allow_missing = true]
 struct ReviewPage;
 
-/// `GET /media/{file}`: a video from the folder. `ServeFile` handles HTTP
+/// `GET /media/{file}`: a video, image or sound from the folder. `ServeFile` handles HTTP
 /// Range requests, which the player needs for seeking.
 pub async fn video(State(state): State<ServerState>, UrlPath(file): UrlPath<String>, request: Request) -> Response {
-    if !is_plain_video_name(&file) {
+    if !is_plain_media_name(&file) {
         return StatusCode::NOT_FOUND.into_response();
     }
     let path = state.store.dir().join(&file);
@@ -31,9 +31,9 @@ pub async fn video(State(state): State<ServerState>, UrlPath(file): UrlPath<Stri
     }
 }
 
-/// Only a video directly in the folder: no `..`, no subfolders, no hidden files.
-fn is_plain_video_name(file: &str) -> bool {
-    !file.is_empty() && !file.starts_with('.') && !file.contains(['/', '\\']) && !file.contains("..") && is_video(file)
+/// Only a video, image or sound directly in the folder: no `..`, no subfolders, no hidden files.
+fn is_plain_media_name(file: &str) -> bool {
+    !file.is_empty() && !file.starts_with('.') && !file.contains(['/', '\\']) && !file.contains("..") && is_media(file)
 }
 
 /// Any other path: a file from the review page, or `index.html`

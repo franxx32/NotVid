@@ -1,5 +1,5 @@
 import { type RefObject, useRef } from "react";
-import type { Shape } from "../api/types";
+import type { MediaKind, Shape } from "../api/types";
 import { ComposerPanel } from "../composer/ComposerPanel";
 import { FloatingComposer } from "../composer/FloatingComposer";
 import { RangeComposer } from "../composer/RangeComposer";
@@ -9,6 +9,7 @@ import { frameAt } from "../model/frames";
 import type { Draft } from "../review/useDraft";
 import type { CommentDraft } from "../review/types";
 import { useElementSize } from "../shared/useElementSize";
+import { AudioCard } from "./AudioCard";
 import { BlurredBackdrop } from "./BlurredBackdrop";
 import { DrawingOverlay } from "./DrawingOverlay";
 import { fitFrame } from "./fitFrame";
@@ -18,15 +19,24 @@ import { useVolume } from "./useVolume";
 import type { Mic } from "../voice/MicButton";
 
 interface Props {
+  /** Video, image or sound. A sound plays in a hidden <video>, so the same player code works for it. */
+  media: MediaKind;
   videoRef: RefObject<HTMLVideoElement | null>;
-  /** URL of the video, or null when there's nothing to play. */
+  /** The picture, for an image. */
+  imageRef: RefObject<HTMLImageElement | null>;
+  /** URL of the file, or null when there's nothing to show. */
   src: string | null;
+  fileName: string | null;
+  /** "mp3", "pcm_s16le"… from ffprobe, shown for sounds. */
+  codec: string | undefined;
   missing: boolean;
   fps: number;
   time: number;
   duration: number;
   playing: boolean;
   pictureSize: { w: number; h: number } | null;
+  /** An image loaded: its size in pixels. */
+  onImageSize: (size: { w: number; h: number }) => void;
   tool: Tool;
   onToolChange: (tool: Tool) => void;
   draft: Draft;
@@ -44,8 +54,8 @@ interface Props {
 }
 
 /**
- * The video with everything on it: the drawing layer, the tools, and at the
- * bottom either the play bar or a comment box.
+ * The video (or image, or sound) with everything on it: the drawing layer, the tools,
+ * and at the bottom either the play bar or a comment box.
  */
 export function Player(p: Props) {
   const { draft } = p;
@@ -54,8 +64,10 @@ export function Player(p: Props) {
   const aspect = p.pictureSize ? p.pictureSize.w / p.pictureSize.h : 16 / 9;
   const frameBox = fitFrame(stage.width, stage.height, aspect);
   const frame = frameAt(p.time, p.fps);
-  const hasVideo = !!p.src && !p.missing;
-  const volume = useVolume(p.videoRef, hasVideo ? p.src : null);
+  const hasFile = !!p.src && !p.missing;
+  const plays = p.media !== "image";
+  const canDraw = p.media !== "audio";
+  const volume = useVolume(p.videoRef, hasFile && plays ? p.src : null);
 
   // The draft's shapes show only on the frame they were drawn on.
   const onDraftFrame = draft.shapesFrame === null || draft.shapesFrame === frame;
@@ -73,9 +85,29 @@ export function Player(p: Props) {
 
   return (
     <div className="stage" ref={stageRef}>
-      <BlurredBackdrop videoRef={p.videoRef} playing={p.playing} src={p.src} />
+      {p.media === "video" && <BlurredBackdrop videoRef={p.videoRef} playing={p.playing} src={p.src} />}
+      {p.media === "image" && hasFile && <img className="fill" src={p.src!} alt="" draggable={false} />}
 
-      {hasVideo ? (
+      {!hasFile ? (
+        <div className="stage-empty">{p.missing ? "This file is no longer in the folder." : "Pick a file on the left."}</div>
+      ) : p.media === "image" ? (
+        <img
+          ref={p.imageRef}
+          src={p.src!}
+          alt={p.fileName ?? ""}
+          className="video"
+          style={{ left: frameBox.x, top: frameBox.y, width: frameBox.w, height: frameBox.h }}
+          draggable={false}
+          onLoad={(event) => p.onImageSize({ w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })}
+          onClick={() => draft.selectedShape !== null && draft.setSelectedShape(null)}
+        />
+      ) : p.media === "audio" ? (
+        <>
+          {/* A <video> plays sounds too, and the clock, playback and volume code all work on it. */}
+          <video ref={p.videoRef} src={p.src!} className="audio-element" preload="auto" />
+          <AudioCard fileName={p.fileName} codec={p.codec} duration={p.duration} playing={p.playing} onTogglePlay={p.onTogglePlay} />
+        </>
+      ) : (
         <video
           ref={p.videoRef}
           src={p.src!}
@@ -89,11 +121,9 @@ export function Player(p: Props) {
             else p.onTogglePlay();
           }}
         />
-      ) : (
-        <div className="stage-empty">{p.missing ? "This video is no longer in the folder." : "Pick a video on the left."}</div>
       )}
 
-      {hasVideo && (
+      {hasFile && canDraw && (
         <DrawingOverlay
           videoRef={p.videoRef}
           frameBox={frameBox}
@@ -104,14 +134,15 @@ export function Player(p: Props) {
           visibleShapes={visibleShapes}
           savedShapes={p.savedShapes}
           onDraw={p.onDraw}
-          onTap={p.onTogglePlay}
+          onTap={plays ? p.onTogglePlay : () => {}}
         />
       )}
 
-      <ToolBar tool={p.tool} onToolChange={p.onToolChange} canUndo={draft.hasShapes} onUndo={draft.undoLastShape} />
+      {canDraw && <ToolBar tool={p.tool} onToolChange={p.onToolChange} canUndo={draft.hasShapes} onUndo={draft.undoLastShape} />}
 
       {floatsBesideShape && (
         <FloatingComposer
+          media={p.media}
           draft={draft}
           frame={commentFrame}
           fps={p.fps}
@@ -127,6 +158,7 @@ export function Player(p: Props) {
         <RangeComposer draft={draft} range={draft.range!} duration={p.duration} stage={stage} saving={p.saving} onSave={p.onSaveComment} mic={p.mic} />
       ) : comment && !floatsBesideShape ? (
         <ComposerPanel
+          media={p.media}
           draft={draft}
           frame={commentFrame}
           fps={p.fps}
@@ -137,12 +169,14 @@ export function Player(p: Props) {
         />
       ) : (
         <PlayBar
+          media={p.media}
+          pictureSize={p.pictureSize}
           playing={p.playing}
           time={p.time}
           duration={p.duration}
           frame={frame}
           showCommentButton={!floatsBesideShape}
-          commentLabel={commentButtonLabel(visibleShapes.length)}
+          commentLabel={commentButtonLabel(visibleShapes.length, p.media)}
           canComment={p.canComment}
           volume={volume}
           onStep={p.onStep}
@@ -159,7 +193,7 @@ function toStagePixels(box: { x: number; y: number; w: number; h: number }, fram
   return { x: frameBox.x + box.x * frameBox.w, y: frameBox.y + box.y * frameBox.h, w: box.w * frameBox.w, h: box.h * frameBox.h };
 }
 
-function commentButtonLabel(shapeCount: number): string {
-  if (shapeCount === 0) return "Comment…";
+function commentButtonLabel(shapeCount: number, media: MediaKind): string {
+  if (shapeCount === 0) return media === "audio" ? "Comment on this moment…" : "Comment…";
   return `Comment on ${shapeCount === 1 ? "this shape" : `these ${shapeCount} shapes`}…`;
 }

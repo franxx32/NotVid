@@ -15,4 +15,4 @@ mod video;
 // instead of `model::note::Note`.
 pub use note::{Anchor, Confidence, Note, NoteKind, NoteStatus, Resolution, Shape};
 pub use project::{Project, SCHEMA_VERSION, Session, SessionStatus};
-pub use video::{Segment, Version, Video};
+pub use video::{MediaKind, Segment, Version, Video};

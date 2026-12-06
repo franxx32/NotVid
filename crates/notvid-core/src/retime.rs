@@ -45,6 +45,9 @@ impl TimingChange {
 /// Returns the new length in seconds.
 pub fn record_timing_changes(project: &mut Project, file: &str, changes: &[TimingChange]) -> Result<f64> {
     let video = find_video_mut(project, file)?;
+    if !video.media.has_time() {
+        bail!("{file} is an image: it has no timing to change");
+    }
     let current_duration = video.latest().map(|version| version.duration).unwrap_or(0.0);
     if current_duration <= 0.0 {
         bail!("don't know how long {file} is (is ffprobe installed?)");

@@ -1,8 +1,10 @@
 //! Adding, editing, moving and deleting notes.
 //! Used by the review page (through the server) and by the CLI.
 
-use crate::model::{Anchor, Confidence, Note, NoteKind, NoteStatus, Project, Resolution, SessionStatus, Shape, Video};
-use crate::time::{frame_at, now};
+use crate::model::{
+    Anchor, Confidence, MediaKind, Note, NoteKind, NoteStatus, Project, Resolution, SessionStatus, Shape, Video,
+};
+use crate::time::{frame_for, now};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
@@ -12,7 +14,7 @@ use serde::Deserialize;
 pub struct NewNote {
     pub file: String,
     pub kind: NoteKind,
-    /// Frame notes: the time of the frame.
+    /// Frame notes: the time of the frame (on audio: the moment; images have no time).
     #[serde(default)]
     pub t: Option<f64>,
     /// Range notes: start and end.
@@ -25,7 +27,12 @@ pub struct NewNote {
     pub shapes: Vec<Shape>,
 }
 
-/// Add a note to the latest version of its video. Returns the saved note.
+/// Add a note to the latest version of its file. Returns the saved note.
+///
+/// Notes keep the kinds they have on videos, so `notvid.json` reads the same for every file:
+/// - on an image, a `frame` note is a note on an area of the picture (shapes, no time),
+///   and there are no `range` notes;
+/// - on audio, a `frame` note is a note on a moment (a time, no frame number, no shapes).
 pub fn add_note(project: &mut Project, new: NewNote) -> Result<Note> {
     let text = new.text.trim().to_string();
     if text.is_empty() {
@@ -33,13 +40,16 @@ pub fn add_note(project: &mut Project, new: NewNote) -> Result<Note> {
     }
     let id = next_note_id(project);
     let video = find_video_mut(project, &new.file)?;
-    let version = video.latest().context("video has no versions yet")?;
+    let media = video.media;
+    let version = video.latest().context("the file has no versions yet")?;
 
     let at = match new.kind {
+        NoteKind::Frame if media == MediaKind::Image => Anchor::default(),
         NoteKind::Frame => {
             let t = new.t.context("a frame note needs a time")?;
-            Anchor { t: Some(t), frame: Some(frame_at(t, version.fps)), ..Anchor::default() }
+            Anchor { t: Some(t), frame: frame_for(t, version.fps), ..Anchor::default() }
         }
+        NoteKind::Range if media == MediaKind::Image => bail!("an image has no time ranges"),
         NoteKind::Range => {
             let start = new.start.context("a range note needs a start")?;
             let end = new.end.context("a range note needs an end")?;
@@ -50,7 +60,7 @@ pub fn add_note(project: &mut Project, new: NewNote) -> Result<Note> {
         }
         NoteKind::Video => Anchor::default(),
     };
-    let shapes = if new.kind == NoteKind::Frame { new.shapes } else { Vec::new() };
+    let shapes = if new.kind == NoteKind::Frame && media.has_picture() { new.shapes } else { Vec::new() };
 
     let note = Note {
         id,
@@ -110,6 +120,9 @@ pub fn move_note(project: &mut Project, id: &str, v: u32, position: NewPosition)
     let video = find_video_with_note_mut(project, id)?;
     let version = video.version(v).with_context(|| format!("{} has no v{v}", video.file))?;
     let (fps, duration) = (version.fps, version.duration);
+    if !video.media.has_time() {
+        bail!("an image has no timeline to move notes on");
+    }
     // A duration of 0 means ffprobe couldn't read it, so we can't check the end.
     let inside_video = |t: f64| t >= 0.0 && (duration <= 0.0 || t <= duration + 1e-3);
 
@@ -128,7 +141,7 @@ pub fn move_note(project: &mut Project, id: &str, v: u32, position: NewPosition)
                 bail!("{t:.2} s is outside the video ({duration:.2} s)");
             }
             anchor.t = Some(t);
-            anchor.frame = Some(frame_at(t, fps));
+            anchor.frame = frame_for(t, fps);
         }
         (NoteKind::Video, _) => bail!("a whole-video note has no position"),
         (kind, _) => bail!("a {} note can't take that position", kind.label()),
@@ -177,7 +190,7 @@ pub fn restore_note(project: &mut Project, file: &str, mut note: Note) -> Result
 // returned reference lives as long as the project it was taken from.
 
 pub fn find_video_mut<'a>(project: &'a mut Project, file: &str) -> Result<&'a mut Video> {
-    project.videos.iter_mut().find(|video| video.file == file).with_context(|| format!("no video named {file}"))
+    project.videos.iter_mut().find(|video| video.file == file).with_context(|| format!("no file named {file}"))
 }
 
 pub fn find_note_mut<'a>(project: &'a mut Project, id: &str) -> Result<&'a mut Note> {
@@ -255,6 +268,38 @@ mod tests {
         let restored = restore_note(&mut project, "intro.mp4", deleted).unwrap();
         assert_eq!(restored.id, "n2");
         assert!(restore_note(&mut project, "nope.mp4", restored).is_err());
+    }
+
+    #[test]
+    fn image_and_audio_notes() {
+        use crate::model::MediaKind;
+        let mut project = project_with_one_video();
+        let mut image = project.videos[0].clone();
+        image.file = "poster.png".into();
+        image.media = MediaKind::Image;
+        image.versions[0].fps = 0.0;
+        image.versions[0].duration = 0.0;
+        let mut sound = image.clone();
+        sound.file = "voice.mp3".into();
+        sound.media = MediaKind::Audio;
+        sound.versions[0].duration = 12.0;
+        project.videos.extend([image, sound]);
+
+        let shapes = vec![Shape::Rect { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }];
+        let area =
+            NewNote { file: "poster.png".into(), t: Some(3.0), shapes: shapes.clone(), ..new_note(NoteKind::Frame) };
+        let area = add_note(&mut project, area).unwrap();
+        assert_eq!((area.at.t, area.at.frame, area.shapes.len()), (None, None, 1), "an area has no time");
+        let range =
+            NewNote { file: "poster.png".into(), start: Some(0.0), end: Some(1.0), ..new_note(NoteKind::Range) };
+        assert!(add_note(&mut project, range).is_err());
+
+        let moment = NewNote { file: "voice.mp3".into(), t: Some(4.5), shapes, ..new_note(NoteKind::Frame) };
+        let moment = add_note(&mut project, moment).unwrap();
+        assert_eq!((moment.at.t, moment.at.frame), (Some(4.5), None), "a sound has no frames");
+        assert!(moment.shapes.is_empty(), "nothing to draw on");
+        move_note(&mut project, &moment.id, 1, NewPosition::Frame { t: 6.0 }).unwrap();
+        assert!(move_note(&mut project, &moment.id, 1, NewPosition::Frame { t: 13.0 }).is_err(), "past the end");
     }
 
     #[test]

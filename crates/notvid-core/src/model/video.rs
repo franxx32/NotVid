@@ -1,14 +1,19 @@
-//! A video file and the renders of it we have seen (its versions).
+//! A file under review (a video, an image or a sound) and the renders of it we have seen (its versions).
 
 use super::note::Note;
 use serde::{Deserialize, Serialize};
 
-/// One video file in the reviewed folder, with its versions and notes.
+/// One file in the reviewed folder, with its versions and notes. Most are videos;
+/// `media` says when it's an image or a sound. (The type and the JSON key keep the
+/// name "videos" so files written by older versions still load.)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Video {
     /// File name, relative to the reviewed folder.
     pub file: String,
+    /// Video, image or audio. Left out of the JSON for videos.
+    #[serde(default, skip_serializing_if = "MediaKind::is_video")]
+    pub media: MediaKind,
     /// Every render we have seen, oldest first.
     #[serde(default)]
     pub versions: Vec<Version>,
@@ -23,9 +28,9 @@ pub struct Video {
 }
 
 impl Video {
-    /// A video seen for the first time.
-    pub fn new(file: String, first_version: Version) -> Self {
-        Video { file, versions: vec![first_version], notes: Vec::new(), pending_time_map: None, missing: false }
+    /// A file seen for the first time.
+    pub fn new(file: String, media: MediaKind, first_version: Version) -> Self {
+        Video { file, media, versions: vec![first_version], notes: Vec::new(), pending_time_map: None, missing: false }
     }
 
     /// The newest render, or `None` if we have never seen one.
@@ -42,7 +47,45 @@ impl Video {
     }
 }
 
-/// One render of a video file.
+/// What kind of file is under review. It decides which notes make sense:
+/// - video: frame notes (with drawings), range notes, whole-file notes;
+/// - image: notes on an area (drawings, no time) and whole-file notes;
+/// - audio: notes on a moment (a time, no drawing), range notes, whole-file notes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MediaKind {
+    #[default]
+    Video,
+    Image,
+    Audio,
+}
+
+impl MediaKind {
+    pub fn is_video(&self) -> bool {
+        *self == MediaKind::Video
+    }
+
+    /// "video", "image", "audio".
+    pub fn label(self) -> &'static str {
+        match self {
+            MediaKind::Video => "video",
+            MediaKind::Image => "image",
+            MediaKind::Audio => "audio",
+        }
+    }
+
+    /// Does it have a timeline (a length, times, ranges)?
+    pub fn has_time(self) -> bool {
+        self != MediaKind::Image
+    }
+
+    /// Does it have a picture to draw on?
+    pub fn has_picture(self) -> bool {
+        self != MediaKind::Audio
+    }
+}
+
+/// One render of a file.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Version {
@@ -50,10 +93,11 @@ pub struct Version {
     pub v: u32,
     /// Hash of the file's bytes, to tell a real new render from a touched file.
     pub hash: String,
-    /// Length in seconds.
+    /// Length in seconds (0 for images).
     pub duration: f64,
-    /// Frames per second.
+    /// Frames per second (0 for images and audio, which have no frames).
     pub fps: f64,
+    /// Picture size in pixels (0 for audio).
     pub width: u32,
     pub height: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]

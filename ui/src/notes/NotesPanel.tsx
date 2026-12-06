@@ -1,4 +1,5 @@
-import type { Note, NoteKind, NoteStatus, PlacedNote, Project } from "../api/types";
+import type { MediaKind, Note, NoteKind, NoteStatus, PlacedNote, Project } from "../api/types";
+import { fileWord, kindLabel, NOTE_KINDS } from "../model/media";
 import { isOpen } from "../model/notes";
 import { plural } from "../shared/format";
 import { NoteCard } from "./NoteCard";
@@ -7,10 +8,17 @@ import type { Dictation } from "../voice/useDictation";
 
 export type NoteFilter = "all" | NoteKind;
 
-const FILTER_LABELS: Record<NoteFilter, string> = { all: "All", frame: "Frame", range: "Range", video: "Video" };
+/** Short names for the filter buttons: "All", "Frame" (or "Area", "Moment"), "Range", "Video" (or "Image", "Sound"). */
+function filterLabel(filter: NoteFilter, media: MediaKind): string {
+  if (filter === "all") return "All";
+  if (filter === "video") return media === "audio" ? "Sound" : media === "image" ? "Image" : "Video";
+  return kindLabel(filter, media);
+}
 
 interface Props {
-  /** Notes of the video on screen. */
+  /** What's on screen: video, image or sound. */
+  media: MediaKind;
+  /** Notes of the file on screen. */
   placed: PlacedNote[];
   fps: number;
   showResolved: boolean;
@@ -32,7 +40,7 @@ interface Props {
   dictation: Dictation;
 }
 
-/** The right-hand column: the notes of this video, and "Send to agent" at the bottom. */
+/** The right-hand column: the notes of this file, and "Send to agent" at the bottom. */
 export function NotesPanel(p: Props) {
   const shown = p.placed.filter(({ note }) => p.filter === "all" || note.kind === p.filter);
   const open = shown.filter(({ note }) => isOpen(note));
@@ -42,6 +50,7 @@ export function NotesPanel(p: Props) {
   const card = (placed: PlacedNote) => (
     <NoteCard
       key={placed.note.id}
+      media={p.media}
       placed={placed}
       fps={p.fps}
       active={p.activeNoteId === placed.note.id}
@@ -69,9 +78,9 @@ export function NotesPanel(p: Props) {
       </div>
 
       <div className="filters">
-        {(Object.keys(FILTER_LABELS) as NoteFilter[]).map((filter) => (
+        {(["all", ...NOTE_KINDS[p.media]] as NoteFilter[]).map((filter) => (
           <button key={filter} className={p.filter === filter ? "on" : ""} onClick={() => p.setFilter(filter)}>
-            {FILTER_LABELS[filter]}
+            {filterLabel(filter, p.media)}
           </button>
         ))}
       </div>
@@ -79,7 +88,7 @@ export function NotesPanel(p: Props) {
       <div className="note-list">
         {open.length === 0 && !(p.showResolved && resolved.length) && (
           <p className="empty">
-            <EmptyMessage hasNotes={p.placed.length > 0} fixesToCheck={fixesToCheck} />
+            <EmptyMessage media={p.media} hasNotes={p.placed.length > 0} fixesToCheck={fixesToCheck} />
           </p>
         )}
         {open.map(card)}
@@ -96,14 +105,15 @@ export function NotesPanel(p: Props) {
   );
 }
 
-function EmptyMessage({ hasNotes, fixesToCheck }: { hasNotes: boolean; fixesToCheck: number }) {
+function EmptyMessage({ media, hasNotes, fixesToCheck }: { media: MediaKind; hasNotes: boolean; fixesToCheck: number }) {
   if (!hasNotes) {
+    const how = media === "image" ? "Draw on the picture" : media === "audio" ? "Pause at a moment (or drag on the waveform)" : "Pause on a frame, draw on it,";
     return (
       <>
-        No notes yet. Pause on a frame, draw on it, and press <kbd>C</kbd>.
+        No notes yet. {how} and press <kbd>C</kbd>.
       </>
     );
   }
   if (fixesToCheck) return <>Nothing open here. {plural(fixesToCheck, "fix")} to check under Resolved.</>;
-  return <>Nothing open on this video.</>;
+  return <>Nothing open on this {fileWord(media)}.</>;
 }

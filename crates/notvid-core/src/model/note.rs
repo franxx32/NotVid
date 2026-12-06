@@ -58,11 +58,12 @@ impl Note {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NoteKind {
-    /// One frame, optionally with drawings.
+    /// One frame, optionally with drawings. On an image: an area of the picture
+    /// (drawings, no time). On audio: a moment (a time, no drawings).
     Frame,
-    /// A start–end span of time.
+    /// A start–end span of time (videos and audio).
     Range,
-    /// The whole video.
+    /// The whole file.
     Video,
 }
 

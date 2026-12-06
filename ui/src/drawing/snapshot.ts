@@ -1,4 +1,5 @@
-// The PNG saved with a frame note: the frame with the drawing on it, for the agent to look at.
+// The PNG saved with a frame note (or an area note on an image): the picture with the
+// drawing on it, for the agent to look at.
 
 import type { Shape } from "../api/types";
 import { frameAt, timeOfFrame } from "../model/frames";
@@ -13,18 +14,28 @@ const MAX_WIDTH = 1920;
 export async function captureFrame(video: HTMLVideoElement, frame: number, fps: number, shapes: Shape[]): Promise<string | undefined> {
   if (!video.videoWidth) return undefined;
   if (frameAt(video.currentTime, fps) !== frame) await seekAndWait(video, timeOfFrame(frame, fps));
+  return capture(video, video.videoWidth, video.videoHeight, video.clientWidth, shapes);
+}
 
-  const width = Math.min(video.videoWidth, MAX_WIDTH);
-  const height = Math.round(video.videoHeight * (width / video.videoWidth));
+/** A PNG data URL of the image with `shapes` drawn on it. */
+export function captureImage(image: HTMLImageElement, shapes: Shape[]): string | undefined {
+  if (!image.naturalWidth) return undefined;
+  return capture(image, image.naturalWidth, image.naturalHeight, image.clientWidth, shapes);
+}
+
+/** Draw `picture` (scaled down to MAX_WIDTH) and the shapes on it, as a PNG data URL. */
+function capture(picture: CanvasImageSource, pictureWidth: number, pictureHeight: number, shownWidth: number, shapes: Shape[]) {
+  const width = Math.min(pictureWidth, MAX_WIDTH);
+  const height = Math.round(pictureHeight * (width / pictureWidth));
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) return undefined;
 
-  context.drawImage(video, 0, 0, width, height);
+  context.drawImage(picture, 0, 0, width, height);
   // Strokes look as thick as they did on screen.
-  const pixelsPerScreenPixel = width / (video.clientWidth || width);
+  const pixelsPerScreenPixel = width / (shownWidth || width);
   drawShapes(context, shapes, width, height, pixelsPerScreenPixel);
   return canvas.toDataURL("image/png");
 }

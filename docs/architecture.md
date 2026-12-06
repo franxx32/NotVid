@@ -120,6 +120,7 @@ MCP tools (planned):
 ```
 
 - **Note kinds:** `frame` (with optional shapes), `range`, `video`.
+- **Images and sounds:** an entry has `"media": "image"` or `"audio"` (left out for videos), decided by the file extension (an MP3 with cover art is still a sound). An image's `frame` notes are areas: shapes and a snapshot, no `t`; it has no `range` notes, `duration` and `fps` are 0, and `retime` refuses it. A sound's `frame` notes are moments: `t`, no `frame`, no shapes; `fps`, `width` and `height` are 0. A new render whose picture changed shape (width-to-height ratio off by more than 1%) marks notes `unconfirmed`. The page plays a sound in a hidden `<video>` (so the clock, playback and volume code is shared) and draws its waveform with Web Audio in place of the thumbnails. SVG isn't served: it could run scripts on the page's origin.
 - **Statuses:**
   - `open`
   - `fixed`: the agent says it's done

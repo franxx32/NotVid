@@ -5,7 +5,7 @@ mod text;
 
 pub use text::report_text;
 
-use crate::model::{Anchor, Note, NoteKind, NoteStatus, Project, SessionStatus, Version, Video};
+use crate::model::{Anchor, MediaKind, Note, NoteKind, NoteStatus, Project, SessionStatus, Version, Video};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -27,9 +27,13 @@ pub struct Report {
 #[serde(rename_all = "camelCase")]
 pub struct ReportVideo {
     pub file: String,
+    /// "video", "image" or "audio".
+    pub media: MediaKind,
     pub version: u32,
     pub duration: f64,
     pub fps: f64,
+    pub width: u32,
+    pub height: u32,
     pub notes: Vec<ReportNote>,
 }
 
@@ -76,7 +80,16 @@ fn report_video(video: &Video, only_open: bool) -> Option<ReportVideo> {
     if notes.is_empty() {
         return None;
     }
-    Some(ReportVideo { file: video.file.clone(), version: latest.v, duration: latest.duration, fps: latest.fps, notes })
+    Some(ReportVideo {
+        file: video.file.clone(),
+        media: video.media,
+        version: latest.v,
+        duration: latest.duration,
+        fps: latest.fps,
+        width: latest.width,
+        height: latest.height,
+        notes,
+    })
 }
 
 fn report_note(note: &Note, latest: &Version) -> ReportNote {
