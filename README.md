@@ -2,6 +2,8 @@
 
 Review AI-made videos (and images and sounds) and send frame-accurate notes back to your coding agent.
 
+[![Watch the 1-minute demo](docs/media/notvid-demo-poster.jpg)](docs/media/notvid-demo.mp4)
+
 An agent renders a video (HyperFrames, Remotion, ffmpeg…) and opens it in NotVid. You watch it in your browser and leave notes:
 
 - on a **frame**, with arrows, boxes and circles drawn on the picture,
