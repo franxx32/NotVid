@@ -5,14 +5,14 @@
 //! These use a plain TCP socket with a hand-written HTTP request: two tiny
 //! requests don't need an HTTP client library.
 
-use super::security::{TOKEN_HEADER, sign_in_url};
+use super::security::page_url;
 use super::server_file::ServerFile;
 use notvid_core::Store;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
-/// The sign-in link of a server already running for this folder, if any.
+/// The page address of a server already running for this folder, if any.
 pub fn find_running(store: &Store) -> Option<String> {
     let file = ServerFile::read(store)?;
     let mut socket = connect(file.port, Duration::from_millis(300))?;
@@ -25,7 +25,7 @@ pub fn find_running(store: &Store) -> Option<String> {
     // Make sure it's NotVid, and for this folder (not some other program on that port).
     let folder = store.dir().to_string_lossy();
     let is_ours = response.contains("notvid") && response.contains(folder.as_ref());
-    if is_ours { Some(sign_in_url(file.port, &file.token)) } else { None }
+    if is_ours { Some(page_url(file.port)) } else { None }
 }
 
 /// Hold `/api/agent` open on a background thread until this process exits,
@@ -34,10 +34,8 @@ pub fn hold_agent_lease(store: &Store) {
     let Some(file) = ServerFile::read(store) else { return };
     std::thread::spawn(move || {
         let Some(mut socket) = connect(file.port, Duration::from_millis(500)) else { return };
-        let request = format!(
-            "GET /api/agent HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n{TOKEN_HEADER}: {}\r\nAccept: text/event-stream\r\n\r\n",
-            file.port, file.token
-        );
+        let request =
+            format!("GET /api/agent HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAccept: text/event-stream\r\n\r\n", file.port);
         if socket.write_all(request.as_bytes()).is_err() {
             return;
         }

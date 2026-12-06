@@ -1,6 +1,5 @@
 //! What every request handler can see.
 
-use super::security;
 use notvid_core::Store;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -19,29 +18,20 @@ pub struct ServerState {
     pub agent_waiting_here: Arc<AtomicBool>,
     /// `review --wait` processes in other terminals that hold `/api/agent` open.
     pub agents_waiting_elsewhere: Arc<AtomicUsize>,
-    /// How many review pages are connected right now.
-    pub open_pages: Arc<AtomicUsize>,
     pub port: u16,
-    /// Secret that proves a request comes from the reviewer's own tab or CLI.
-    pub token: Arc<String>,
-    /// Name of the cookie that carries the token.
-    pub cookie_name: Arc<String>,
     /// The reviewer pressed "Done": `notvid` stops when this fires.
     pub quit: Arc<Notify>,
 }
 
 impl ServerState {
-    pub fn new(store: Arc<Store>, port: u16, token: String, agent_waiting: bool) -> Self {
+    pub fn new(store: Arc<Store>, port: u16, agent_waiting: bool) -> Self {
         let (changes, _) = broadcast::channel(64);
         ServerState {
-            cookie_name: Arc::new(security::cookie_name(store.dir())),
             store,
             changes,
             agent_waiting_here: Arc::new(AtomicBool::new(agent_waiting)),
             agents_waiting_elsewhere: Arc::new(AtomicUsize::new(0)),
-            open_pages: Arc::new(AtomicUsize::new(0)),
             port,
-            token: Arc::new(token),
             quit: Arc::new(Notify::new()),
         }
     }
@@ -63,10 +53,6 @@ impl ServerState {
 
     pub fn stop_waiting(&self) {
         self.agent_waiting_here.store(false, Ordering::Relaxed);
-    }
-
-    pub fn open_page_count(&self) -> usize {
-        self.open_pages.load(Ordering::Relaxed)
     }
 
     /// Tell open pages to reload the notes.

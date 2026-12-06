@@ -41,9 +41,9 @@ pub struct RunningServer {
 }
 
 impl RunningServer {
-    /// The link to open: it signs the browser in, then shows the review page.
-    pub fn sign_in_url(&self) -> String {
-        security::sign_in_url(self.address.port(), &self.state.token)
+    /// The review page's address.
+    pub fn url(&self) -> String {
+        security::page_url(self.address.port())
     }
 }
 
@@ -62,13 +62,7 @@ pub async fn start(store: Store, port: u16, agent_waiting: bool) -> Result<Runni
     let listener = bind(port, previous.as_ref()).await?;
     let address = listener.local_addr()?;
 
-    // Keep the token across restarts, so a tab that is already signed in keeps working.
-    let token = match previous.map(|file| file.token) {
-        Some(token) if security::is_strong_token(&token) => token,
-        _ => security::new_token()?,
-    };
-
-    let state = ServerState::new(store.clone(), address.port(), token, agent_waiting);
+    let state = ServerState::new(store.clone(), address.port(), agent_waiting);
     let watcher = watcher::watch_folder(store.clone(), state.changes.clone())?;
     let app = routes::router(state.clone());
     // `tokio::spawn` runs the server in the background, so `start` can return.
@@ -76,7 +70,7 @@ pub async fn start(store: Store, port: u16, agent_waiting: bool) -> Result<Runni
         let _ = axum::serve(listener, app).await;
     });
 
-    ServerFile::for_this_process(&store, address.port(), &state.token).write(&store)?;
+    ServerFile::for_this_process(&store, address.port()).write(&store)?;
     Ok(RunningServer { address, state, _watcher: watcher })
 }
 

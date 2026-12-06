@@ -13,8 +13,8 @@ const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 
 pub fn router(state: ServerState) -> Router {
     Router::new()
-        // Signing in
-        .route("/auth", get(security::sign_in))
+        // The sign-in link older versions printed
+        .route("/auth", get(security::old_sign_in_link))
         // JSON API used by the review page
         .route("/api/ping", get(api::ping))
         .route("/api/state", get(api::get_state))

@@ -2,9 +2,6 @@
 
 import type { Note, NoteKind, NoteStatus, ServerState, Shape } from "./types";
 
-/** The server didn't recognise this tab: it wasn't opened from the CLI's sign-in link. */
-export class NotSignedInError extends Error {}
-
 export interface NewNote {
   file: string;
   kind: NoteKind;
@@ -57,8 +54,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   });
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({ error: response.statusText }));
-    const message = error ?? response.statusText;
-    throw response.status === 401 ? new NotSignedInError(message) : new Error(message);
+    throw new Error(error ?? response.statusText);
   }
   if (response.status === 204) return undefined as T;
   return response.json();

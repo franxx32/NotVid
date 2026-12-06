@@ -72,9 +72,8 @@ The source of truth is `ui/src/styles/` (tokens in `theme.css`).
 - Frame notes are markers on the top edge of the strip; the selected range is tinted on the strip.
 - Whole-video notes (and frame notes without a drawing) use the comment box in place of the play bar, via the "Comment…" field or C.
 
-## Sign-in screen and app icon
+## App icon
 
-- A tab opened without the CLI's sign-in link shows only the top bar and one card: "Open NotVid from your terminal", with `npx notvid` in mono. No app behind it.
 - App icon (`ui/public/`): a white play triangle in a mustard ring on #1F1F1F. The favicon is the same at 64 px with rounded corners.
 - `theme-color` follows the system: #EBEBEB light, #181818 dark.
 

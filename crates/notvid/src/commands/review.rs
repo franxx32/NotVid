@@ -21,7 +21,7 @@ pub async fn run(args: OpenArgs, json: bool, timeout_seconds: Option<u64>) -> Re
 
     let launched = launch(&args, true).await?;
     let url = match &launched {
-        Launched::Started(server) => server.sign_in_url(),
+        Launched::Started(server) => server.url(),
         Launched::Reused { url } => {
             // Tell the other server's page that an agent is waiting.
             other_server::hold_agent_lease(&store);

@@ -14,13 +14,8 @@ use tokio_stream::{Stream, StreamExt};
 ///
 /// `impl Stream<…>` means "some stream of SSE events"; `Infallible` means it never fails.
 pub async fn page_events(State(state): State<ServerState>) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    // Counted while the page is connected; the CLI uses this to decide whether
-    // to open a new tab.
-    let connection = CountWhileAlive::new(state.open_pages.clone());
-
     let hello = Event::default().event("hello").retry(Duration::from_millis(1000)).data("ok");
     let changes = BroadcastStream::new(state.changes.subscribe()).filter_map(move |message| {
-        let _keep_counted = &connection; // the stream owns the guard, so it lives as long as the connection
         let revision = message.ok()?;
         Some(Ok(Event::default().event("changed").data(revision.to_string())))
     });

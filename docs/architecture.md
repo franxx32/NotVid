@@ -31,7 +31,7 @@ The review UI is a web page in your own browser; there is no native window (see 
 ## Review loop
 
 1. **The agent asks for a review.** It renders to a folder and runs `npx notvid review --wait ./out`.
-2. **The tab opens.** The binary starts the local server and opens its sign-in link in your browser. If a NotVid tab is already open for that folder, it reuses that one. The command then blocks.
+2. **The tab opens.** The binary starts the local server and opens the page in your default browser (also when a server for that folder is already running). The command then blocks.
 3. **You leave notes.** Each one is saved to `notvid.json` straight away. A frame note also saves a PNG of the frame with your drawing to `.notvid/snapshots/<id>.png`.
 4. **You send.** You click **Send to agent** in the Notes footer. The session is marked submitted, and the command waiting in step 2 prints a summary (text, or `--json`) and exits with code 0.
 5. **The agent fixes and re-renders.** It reports any cuts with `notvid retime` and marks notes with `notvid resolve <id> "<what changed>"`.
@@ -150,13 +150,14 @@ When the agent cuts, inserts or retimes, the notes have to move with the video.
 
 ## Local server security
 
-Any web page you visit can send requests to `127.0.0.1`, so listening only on 127.0.0.1 isn't enough. The server (`crates/notvid/src/server/security.rs`, `guard`) adds three checks:
+Any web page you visit can send requests to `127.0.0.1`, so listening only on 127.0.0.1 isn't enough. The server (`crates/notvid/src/server/security.rs`, `guard`) adds two checks:
 
 - **Host check:** it only answers requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]` on its own port. A DNS-rebinding page arrives with its own host name and gets 403.
-- **Origin check:** a request that carries an `Origin` from another site gets 403, even with a valid cookie.
-- **Sign-in token:** notes, video and snapshots (`/api/*`, `/media/*`, `/snapshots/*`) need a secret token. The CLI prints a link, `http://127.0.0.1:<port>/auth?token=…`. Opening it sets an `HttpOnly; SameSite=Strict` cookie and goes to the review page. The CLI itself sends the token in an `x-notvid-token` header. Only `/api/ping`, which the CLI uses to find a running server, is open.
+- **Origin check:** a request that carries an `Origin` from another site gets 403.
 
-The token and port live in `.notvid/server.json` (mode 0600) and survive restarts, so a signed-in tab keeps working. The cookie name includes a hash of the folder, because browsers don't separate cookies by port. A tab without the cookie shows "Open NotVid from your terminal" instead of the app.
+There is no sign-in token: NotVid is a local tool, and the plain address `http://127.0.0.1:<port>/` works in any tab on this machine. (Versions up to 0.1.4 needed an `/auth?token=…` link; that path now just redirects to `/`, so old bookmarks keep working.) Other programs running as you on the same machine can reach the server, which is accepted: they can read the folder anyway.
+
+The port lives in `.notvid/server.json` and survives restarts.
 
 The port is the one this folder used last, else 4747, else a random free one. A stable address keeps the saved theme and the installed app working.
 
@@ -169,7 +170,7 @@ NotVid runs in the browser you already have. There is no Tauri or Electron windo
   - Chrome and Safari play more codecs than the system webviews do (WebKitGTK depends on GStreamer plugins; WebView2 lacks HEVC by default).
   - It works the same over SSH.
 - **App feel:** the page has a web app manifest and icons (`ui/public/`). In Chrome or Edge, **Install NotVid** in the address bar gives it its own window and Dock/taskbar icon. In Safari, use File → Add to Dock.
-- **What a native window would add later:** a single window reused by every run, and a way to drop the sign-in link. If that becomes worth it, a Tauri shell can load the same server URL without changing the UI.
+- **What a native window would add later:** a single window reused by every run, If that becomes worth it, a Tauri shell can load the same server URL without changing the UI.
 
 ## Safe writes
 

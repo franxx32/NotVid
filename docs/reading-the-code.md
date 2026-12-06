@@ -47,9 +47,9 @@ crates/notvid/src/               the program
     api.rs                       JSON API handlers
     live.rs                      server-sent events: page updates, agent "waiting" lease
     files.rs                     the video files and the embedded page
-    security.rs                  Host/Origin checks and the sign-in token
+    security.rs                  Host/Origin checks
     watcher.rs                   watch the folder for new renders
-    server_file.rs               .notvid/server.json (port, pid, token)
+    server_file.rs               .notvid/server.json (port, pid)
     other_server.rs              talk to a server already running in this folder
 ```
 
@@ -192,7 +192,7 @@ In `ui/`: `npm run dev` (page with hot reload, talks to the server on port 4747)
 Folders are features, not file types:
 
 ```
-app/        App, ReviewScreen (wires everything together), TopBar, banners, sign-in screen
+app/        App, ReviewScreen (wires everything together), TopBar, banners
 api/        types matching notvid.json, the HTTP client, useServerState (live updates)
 model/      pure functions over notes and frames (no React)
 review/     the review logic as hooks: draft, current video, playback, shortcuts, note actions

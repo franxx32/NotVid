@@ -1,4 +1,4 @@
-//! `.notvid/server.json`: the port and token of this folder's server.
+//! `.notvid/server.json`: the port of this folder's server.
 //! Another `notvid` run reads it to find and reuse the running server.
 
 use anyhow::Result;
@@ -13,13 +13,11 @@ pub struct ServerFile {
     /// Process id of the `notvid` that runs the server.
     pub pid: u32,
     pub dir: PathBuf,
-    #[serde(default)]
-    pub token: String,
 }
 
 impl ServerFile {
-    pub fn for_this_process(store: &Store, port: u16, token: &str) -> Self {
-        ServerFile { port, pid: std::process::id(), dir: store.dir().to_path_buf(), token: token.to_string() }
+    pub fn for_this_process(store: &Store, port: u16) -> Self {
+        ServerFile { port, pid: std::process::id(), dir: store.dir().to_path_buf() }
     }
 
     /// The file from the last run, if there is one and it can be read.
@@ -28,7 +26,7 @@ impl ServerFile {
         serde_json::from_str(&text).ok()
     }
 
-    /// Write the file, readable only by you (it holds the token).
+    /// Write the file, readable only by you.
     pub fn write(&self, store: &Store) -> Result<()> {
         fs::create_dir_all(store.data_dir())?;
         let path = path(store);

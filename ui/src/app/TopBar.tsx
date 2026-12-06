@@ -3,7 +3,7 @@ import { ThemeSwitch } from "../theme/ThemeSwitch";
 import type { Theme } from "../theme/useTheme";
 
 interface Props {
-  /** The reviewed folder; left out on the sign-in screen. */
+  /** The reviewed folder. */
   dir?: string;
   connected?: boolean;
   theme: Theme;
