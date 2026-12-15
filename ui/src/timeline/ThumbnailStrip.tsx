@@ -4,11 +4,19 @@ import type { RangeBar } from "./assignTracks";
 import { DeleteX } from "./DeleteX";
 import { Waveform } from "./Waveform";
 
+/** One thumbnail on the strip: where it sits (CSS `left` and `width`) and its picture, if grabbed yet. */
+export interface ThumbnailSlot {
+  key: number;
+  left: string;
+  width: string;
+  src: string | undefined;
+}
+
 interface Props {
-  thumbnails: string[];
+  /** Only the thumbnails on screen. */
+  thumbnails: ThumbnailSlot[];
   /** For a sound: its waveform takes the place of the thumbnails. */
   waveform?: { peaks: Float32Array | null };
-  thumbnailWidth: number;
   /** The range note that is selected, tinted on the strip. */
   activeBar: RangeBar | undefined;
   /** The draft range being picked. */
@@ -29,9 +37,7 @@ export function ThumbnailStrip(p: Props) {
   return (
     <div className="strip" title="Click to jump · drag to comment on a range" {...p.pointerHandlers}>
       {p.waveform && <Waveform peaks={p.waveform.peaks} className="strip-wave" />}
-      {p.thumbnails.map((src, i) => (
-        <img key={i} src={src} style={{ width: p.thumbnailWidth }} alt="" draggable={false} />
-      ))}
+      {p.thumbnails.map((slot) => slot.src && <img key={slot.key} src={slot.src} style={{ left: slot.left, width: slot.width }} alt="" draggable={false} />)}
       {p.activeBar && <div className="strip-tint" style={{ left: p.leftOf(p.activeBar.start), width: p.widthOf(p.activeBar.start, p.activeBar.end) }} />}
       {p.range && <div className="selection" style={{ left: p.leftOf(p.range.start), width: p.widthOf(p.range.start, p.range.end) }} />}
       {p.frameNotes.map(({ note, at }) => (

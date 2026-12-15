@@ -17,7 +17,7 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-.ruler span:first-child {
+.ruler span.first {
   transform: none;
 }
 .track-area {
@@ -37,9 +37,10 @@
   touch-action: none;
 }
 .strip img {
+  position: absolute;
+  top: 0;
   height: 100%;
   object-fit: cover;
-  flex: none;
   pointer-events: none;
 }
 .strip-tint {
@@ -243,4 +244,128 @@
   stroke: var(--muted);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+
+/* Zoomed in, the ruler, strip and tracks are wider than the screen and slide under this window. */
+.timeline-view {
+  position: relative;
+  overflow: hidden;
+}
+.timeline-content {
+  position: relative;
+  will-change: transform;
+}
+
+/* Zoom bar under the timeline (timeline/ZoomBar.tsx): − [whole video, handle over the part shown] + 1× */
+.zoombar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.zoom-button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.zoom-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.zoom-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.zoom-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.zoombar-track {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--press);
+  cursor: pointer;
+  touch-action: none;
+}
+.zoombar-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  cursor: grab;
+}
+.zoombar-track:not(.zoomed) .zoombar-handle {
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+}
+.zoombar-track:hover .zoombar-handle,
+.zoombar-track.dragging .zoombar-handle {
+  background: color-mix(in srgb, var(--muted) 65%, transparent);
+}
+.zoombar-track.dragging .zoombar-handle {
+  cursor: grabbing;
+}
+/* Ends of the handle: drag to zoom. */
+.zoombar-handle .end {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+.zoombar-handle .end.l {
+  left: 0;
+}
+.zoombar-handle .end.r {
+  right: 0;
+}
+.zoombar-handle .end::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--surface);
+  opacity: 0;
+}
+.zoombar-track:hover .zoombar-handle .end::after {
+  opacity: 0.9;
+}
+.zoombar-playhead {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.zoom-level {
+  flex: none;
+  min-width: 36px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.zoom-level:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.zoom-level:disabled {
+  cursor: default;
 }

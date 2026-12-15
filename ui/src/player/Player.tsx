@@ -15,6 +15,7 @@ import { DrawingOverlay } from "./DrawingOverlay";
 import { fitFrame } from "./fitFrame";
 import { PlayBar } from "./PlayBar";
 import { ToolBar } from "./ToolBar";
+import type { useSpeed } from "./useSpeed";
 import { useVolume } from "./useVolume";
 import type { Mic } from "../voice/MicButton";
 
@@ -49,6 +50,10 @@ interface Props {
   onSaveComment: () => void;
   /** Speaking into the open comment box. */
   mic: Mic;
+  /** Playback speed; kept by the review screen, so the keyboard can change it too. */
+  speed: ReturnType<typeof useSpeed>;
+  /** The part of the video the timeline shows (fractions), so the range comment box can point at its range. */
+  timelineWindow: { start: number; zoom: number };
   onTogglePlay: () => void;
   onStep: (frames: number) => void;
 }
@@ -155,7 +160,7 @@ export function Player(p: Props) {
       )}
 
       {floatsOverRange ? (
-        <RangeComposer draft={draft} range={draft.range!} duration={p.duration} stage={stage} saving={p.saving} onSave={p.onSaveComment} mic={p.mic} />
+        <RangeComposer draft={draft} range={draft.range!} duration={p.duration} timelineWindow={p.timelineWindow} stage={stage} saving={p.saving} onSave={p.onSaveComment} mic={p.mic} />
       ) : comment && !floatsBesideShape ? (
         <ComposerPanel
           media={p.media}
@@ -179,6 +184,7 @@ export function Player(p: Props) {
           commentLabel={commentButtonLabel(visibleShapes.length, p.media)}
           canComment={p.canComment}
           volume={volume}
+          speed={p.speed}
           onStep={p.onStep}
           onTogglePlay={p.onTogglePlay}
           onComment={p.onOpenComment}

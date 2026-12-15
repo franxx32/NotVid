@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import type { MediaKind } from "../api/types";
 import { timecode } from "../shared/format";
 import { canDictate } from "../voice/useDictation";
+import { SPEEDS, speedLabel, type useSpeed } from "./useSpeed";
 import type { useVolume } from "./useVolume";
 
 interface Props {
@@ -16,13 +18,14 @@ interface Props {
   commentLabel: string;
   canComment: boolean;
   volume: ReturnType<typeof useVolume>;
+  speed: ReturnType<typeof useSpeed>;
   onStep: (frames: number) => void;
   onTogglePlay: () => void;
   onComment: () => void;
 }
 
 /**
- * Glass bar at the bottom of the video: step, play, volume, time, frame number, and "Comment…".
+ * Glass bar at the bottom of the video: step, play, volume, time, frame number, speed, and "Comment…".
  * A sound has no frame number (and the arrows step 0.1 s); an image has only its size and "Comment…".
  */
 export function PlayBar(p: Props) {
@@ -61,6 +64,7 @@ export function PlayBar(p: Props) {
         {timecode(p.time)} <span className="dim">/ {timecode(p.duration)}</span>
       </span>
       {p.media === "video" && <span className="frame-no mono">f {p.frame}</span>}
+      <SpeedMenu {...p.speed} />
       {p.showCommentButton && <CommentPill {...p} />}
     </div>
   );
@@ -99,6 +103,63 @@ function Volume({ volume, silent, setVolume, toggleMute }: ReturnType<typeof use
         // Keep arrow keys for frame stepping, not the slider.
         onKeyDown={(event) => event.key.startsWith("Arrow") && event.preventDefault()}
       />
+    </div>
+  );
+}
+
+/** The speed button ("1×") and, above it, the list of speeds. Shift+< / Shift+> step through them too. */
+function SpeedMenu({ speed, setSpeed }: ReturnType<typeof useSpeed>) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // A press anywhere else, or Esc, closes the list.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!boxRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation(); // Esc here only closes the list
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open]);
+
+  return (
+    <div className="speed" ref={boxRef}>
+      <button
+        className={`speed-button mono${speed !== 1 ? " changed" : ""}`}
+        title="Playback speed (Shift+< / Shift+>)"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {speedLabel(speed)}
+      </button>
+      {open && (
+        <div className="glass speed-menu" role="menu">
+          {[...SPEEDS].reverse().map((value) => (
+            <button
+              key={value}
+              role="menuitemradio"
+              aria-checked={value === speed}
+              className={`mono${value === speed ? " current" : ""}`}
+              onClick={() => {
+                setSpeed(value);
+                setOpen(false);
+              }}
+            >
+              {value === 1 ? "Normal" : speedLabel(value)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

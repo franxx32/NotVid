@@ -8,6 +8,7 @@ import { AUDIO_ARROW_STEP, AUDIO_STEPS_PER_SECOND, mediaOf, NOTE_KINDS } from ".
 import { countMovedNotes, cutsIn, isOpen, openNoteCount, placeNotes, savedShapesOn } from "../model/notes";
 import { type NoteFilter, NotesPanel } from "../notes/NotesPanel";
 import { Player } from "../player/Player";
+import { speedLabel, useSpeed } from "../player/useSpeed";
 import { useClock } from "../player/useClock";
 import { useClickAwayDiscard, useDiscardOnFrameChange } from "../review/useClickAwayDiscard";
 import { useCurrentVideo } from "../review/useCurrentVideo";
@@ -23,6 +24,7 @@ import { useSavedFlag } from "../shared/storage";
 import { useToast } from "../shared/useToast";
 import type { Theme } from "../theme/useTheme";
 import { Timeline } from "../timeline/Timeline";
+import { useTimelineZoom, ZOOM_STEP } from "../timeline/useTimelineZoom";
 import { VideoList } from "../videos/VideoList";
 import type { Mic } from "../voice/MicButton";
 import { useDictation, withSpoken } from "../voice/useDictation";
@@ -67,6 +69,8 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
   /** ← / →: a frame of a video, a tenth of a second of a sound. */
   const step = media === "audio" ? (steps: number) => playback.step(steps * AUDIO_ARROW_STEP) : playback.step;
   const duration = clock.duration || version?.duration || 0;
+  const speed = useSpeed(videoRef, media !== "image" ? src : null);
+  const timelineZoom = useTimelineZoom(duration, video?.file ?? null);
   const frame = frameAt(clock.t, fps);
   const pictureSize = media === "image" ? (imageSize ?? (version?.width ? { w: version.width, h: version.height } : null)) : clock.size;
   const aspect = version?.width && version.height ? version.width / version.height : pictureSize ? pictureSize.w / pictureSize.h : 16 / 9;
@@ -293,6 +297,15 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     send: () => {
       if (openNoteCount(project) > 0) setSendOpen(true);
     },
+    changeSpeed: (direction) => {
+      if (media === "image") return;
+      showToast(`Speed ${speedLabel(speed.stepSpeed(direction))}`);
+    },
+    zoomTimeline: (direction) => {
+      if (media === "image") return;
+      if (direction === 0) timelineZoom.reset();
+      else timelineZoom.zoomAtPlayhead(direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP, duration ? clock.t / duration : 0);
+    },
   });
 
   // ---------- page ----------
@@ -346,6 +359,8 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
               onOpenComment={openComment}
               onSaveComment={notes.saveComment}
               mic={commentMic}
+              speed={speed}
+              timelineWindow={timelineZoom}
               onTogglePlay={playback.togglePlay}
               onStep={step}
             />
@@ -367,6 +382,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
                 onDeleteNote={notes.deleteNote}
                 canEdit={canComment}
                 onRangePicked={onRangePicked}
+                zoom={timelineZoom}
               />
             )}
           </section>

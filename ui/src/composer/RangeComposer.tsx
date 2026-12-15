@@ -1,5 +1,6 @@
 import type { Draft } from "../review/useDraft";
 import type { TimeRange } from "../review/types";
+import { clamp } from "../shared/dom";
 import { timecode } from "../shared/format";
 import { CommentTextarea, QuickTags, SaveButton } from "./CommentParts";
 import { MicButton, type Mic } from "../voice/MicButton";
@@ -9,6 +10,8 @@ interface Props {
   draft: Draft;
   range: TimeRange;
   duration: number;
+  /** The part of the video the timeline shows (fractions), as it may be zoomed in. */
+  timelineWindow: { start: number; zoom: number };
   stage: Size;
   saving: boolean;
   onSave: () => void;
@@ -16,9 +19,10 @@ interface Props {
 }
 
 /** The comment box just above the timeline, pointing at the range you dragged out. */
-export function RangeComposer({ draft, range, duration, stage, saving, onSave, mic }: Props) {
+export function RangeComposer({ draft, range, duration, timelineWindow, stage, saving, onSave, mic }: Props) {
   const comment = draft.comment!;
-  const middleX = ((range.start + range.end) / 2 / duration) * stage.width;
+  const middle = (range.start + range.end) / 2 / duration;
+  const middleX = clamp((middle - timelineWindow.start) * timelineWindow.zoom, 0, 1) * stage.width;
   const { left, width, tipX } = placeOverRange(middleX, stage);
   const canSave = comment.text.trim().length > 0 && !saving;
   const setText = (text: string) => draft.setComment({ ...comment, text });

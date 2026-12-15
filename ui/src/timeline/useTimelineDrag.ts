@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Note, PlacedNote } from "../api/types";
 import type { TimeRange } from "../review/types";
 import { clamp } from "../shared/dom";
@@ -15,7 +15,7 @@ export type TimelineDrag =
   | { kind: "bar"; bar: RangeBar; grip: BarGrip; startTime: number; startX: number; moved: boolean };
 
 interface Options {
-  /** The element whose width is the whole video. */
+  /** The element whose width is the whole video (wider than the screen when zoomed in). */
   areaRef: RefObject<HTMLDivElement | null>;
   duration: number;
   placed: PlacedNote[];
@@ -41,6 +41,8 @@ export function useTimelineDrag(o: Options) {
   /** Where a saved bar is while you drag it, and until the server has its new spot. */
   const [livePosition, setLivePosition] = useState<{ id: string; start: number; end: number } | null>(null);
   const duration = o.duration || 1;
+  /** Where the pointer was last seen during a drag, to repeat the move while the timeline scrolls under it. */
+  const lastX = useRef<number | null>(null);
 
   // Drop the local position once the server's matches it (or the note is gone).
   useEffect(() => {
@@ -59,6 +61,7 @@ export function useTimelineDrag(o: Options) {
     if (!o.duration || event.button !== 0) return false;
     event.preventDefault();
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    lastX.current = event.clientX;
     return true;
   }
 
@@ -78,6 +81,7 @@ export function useTimelineDrag(o: Options) {
     if (event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    lastX.current = event.clientX;
     const rect = event.currentTarget.getBoundingClientRect();
     const grip = whichGrip(bar, event.clientX - rect.left, rect.width);
     setDrag({ kind: "bar", bar, grip, startTime: timeAt(event.clientX), startX: event.clientX, moved: false });
@@ -85,14 +89,20 @@ export function useTimelineDrag(o: Options) {
 
   function onPointerMove(event: React.PointerEvent) {
     if (!drag) return;
-    const time = timeAt(event.clientX);
+    lastX.current = event.clientX;
+    moveTo(event.clientX);
+  }
+
+  function moveTo(clientX: number) {
+    if (!drag) return;
+    const time = timeAt(clientX);
     if (drag.kind === "scrub") {
       o.onSeek(time);
       return;
     }
 
     // A press only becomes a drag after the pointer moved a few pixels.
-    const moved = drag.moved || Math.abs(event.clientX - drag.startX) > DRAG_THRESHOLD;
+    const moved = drag.moved || Math.abs(clientX - drag.startX) > DRAG_THRESHOLD;
     if (!moved) return;
     if (!drag.moved) setDrag({ ...drag, moved: true });
 
@@ -112,6 +122,7 @@ export function useTimelineDrag(o: Options) {
   function onPointerUp() {
     const finished = drag;
     setDrag(null);
+    lastX.current = null;
     if (!finished || finished.kind === "scrub") return;
 
     if (finished.kind === "new-range") {
@@ -136,8 +147,13 @@ export function useTimelineDrag(o: Options) {
     }
   }
 
+  // The latest `moveTo` sees the latest drag; `repeatMove` may be called from an animation frame.
+  const latestMoveTo = useRef(moveTo);
+  latestMoveTo.current = moveTo;
+  const repeatMove = () => lastX.current !== null && latestMoveTo.current(lastX.current);
+
   const pointerHandlers = { onPointerMove, onPointerUp };
-  return { drag, livePosition, startScrub, startNewRange, startBar, pointerHandlers };
+  return { drag, livePosition, startScrub, startNewRange, startBar, pointerHandlers, lastX, repeatMove };
 }
 
 /** Near either end: resize. Anywhere else (or a bar you can't edit): move. */

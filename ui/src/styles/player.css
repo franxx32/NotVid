@@ -290,3 +290,57 @@
   opacity: 0.7;
   margin-right: 4px;
 }
+
+/* Playback speed (player/PlayBar.tsx): "1×" in the play bar, the list of speeds above it. */
+.speed {
+  position: relative;
+  flex: none;
+}
+.speed-button {
+  height: 26px;
+  min-width: 40px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.speed-button:hover,
+.speed-button[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+/* Not at normal speed: stands out a little, so it isn't forgotten. */
+.speed-button.changed {
+  background: #fff;
+  color: #1f1f1f;
+}
+.speed-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 10px;
+  z-index: 5;
+  /* a blur inside the blurred bar shows little, so keep the list itself dark */
+  background: rgba(24, 24, 24, 0.92);
+}
+.speed-menu button {
+  padding: 5px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.85);
+}
+.speed-menu button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.speed-menu button.current {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: 600;
+}

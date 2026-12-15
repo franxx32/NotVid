@@ -16,6 +16,10 @@ export interface ShortcutActions {
   undo: () => void;
   redo: () => void;
   send: () => void;
+  /** Shift+> faster, Shift+< slower. */
+  changeSpeed: (direction: 1 | -1) => void;
+  /** + zoom the timeline in, − out, 0 back to the whole video. */
+  zoomTimeline: (direction: 1 | -1 | 0) => void;
 }
 
 /**
@@ -25,6 +29,8 @@ export interface ShortcutActions {
  * | ← / →          | one frame back / forward     |
  * | Shift + ← / →  | one second back / forward    |
  * | C              | comment                      |
+ * | Shift+> / <    | play faster / slower         |
+ * | + / − / 0      | zoom the timeline in / out / to the whole video |
  * | Hold R         | speak a note (voice/useHoldToTalk.ts) |
  * | V P O M A      | select, pen, circle, rect, arrow |
  * | Delete         | remove the selected shape, else the selected note |
@@ -75,6 +81,14 @@ function handleKey(event: KeyboardEvent, actions: ShortcutActions) {
     event.preventDefault();
     const direction = event.key === "ArrowLeft" ? -1 : 1;
     actions.step(event.shiftKey ? direction * Math.round(actions.fps) : direction);
+  } else if (speedKey(event)) {
+    event.preventDefault();
+    actions.changeSpeed(speedKey(event)!);
+  } else if (zoomKey(event)) {
+    event.preventDefault();
+    actions.zoomTimeline(zoomKey(event)!);
+  } else if (event.key === "0" || event.code === "Digit0") {
+    actions.zoomTimeline(0);
   } else if (key === "c") {
     event.preventDefault();
     actions.openComment();
@@ -86,4 +100,21 @@ function handleKey(event: KeyboardEvent, actions: ShortcutActions) {
   } else if (TOOL_KEYS[key]) {
     actions.chooseTool(TOOL_KEYS[key]);
   }
+}
+
+// Speed and zoom keys also go by the key's place on the keyboard (`code`), so they work
+// in layouts where Shift+. isn't ">" (Ukrainian, Russian…).
+
+/** Shift+> → 1 (faster), Shift+< → -1 (slower), else null. */
+function speedKey(event: KeyboardEvent): 1 | -1 | null {
+  if (event.key === ">" || (event.shiftKey && event.code === "Period")) return 1;
+  if (event.key === "<" || (event.shiftKey && event.code === "Comma")) return -1;
+  return null;
+}
+
+/** + or = → 1 (zoom in), − → -1 (zoom out), else null. */
+function zoomKey(event: KeyboardEvent): 1 | -1 | null {
+  if (event.key === "+" || event.key === "=" || event.code === "Equal" || event.code === "NumpadAdd") return 1;
+  if (event.key === "-" || event.key === "_" || event.code === "Minus" || event.code === "NumpadSubtract") return -1;
+  return null;
 }
