@@ -37,5 +37,14 @@ export function usePlayback(videoRef: RefObject<HTMLVideoElement | null>, fps: n
     [videoRef, fps, seek],
   );
 
-  return { togglePlay, pause, seek, step };
+  /** Jump `seconds` forward (negative: back) without pausing: the ±1/3/5/10 s buttons. */
+  const skipBy = useCallback(
+    (seconds: number) => {
+      const video = videoRef.current;
+      if (video) seek(video.currentTime + seconds);
+    },
+    [videoRef, seek],
+  );
+
+  return { togglePlay, pause, seek, step, skipBy };
 }

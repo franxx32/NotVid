@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { plural } from "../shared/format";
+import { TabClosing } from "../shared/TabClosing";
 
 interface Props {
   openNotes: number;
@@ -62,16 +63,14 @@ export function DoneDialog({ openNotes, agentWaiting, onClose, onFinished }: Pro
   );
 }
 
-/** Shown after "Done", in place of the review. It goes away if NotVid starts again. */
+/** Shown after "Done", in place of the review; the tab then closes. It goes away if NotVid starts again. */
 export function FinishedScreen({ agentWasWaiting }: { agentWasWaiting: boolean }) {
   return (
     <div className="signin">
       <div className="signin-card">
         <h1>Review finished</h1>
-        <p>
-          {agentWasWaiting ? "Your agent was told you're done. " : ""}NotVid has stopped, so you can close this tab. If NotVid starts again in this folder, this page
-          comes back by itself.
-        </p>
+        <p>{agentWasWaiting ? "Your agent was told you're done. " : ""}NotVid has stopped.</p>
+        <TabClosing afterwards="You can close this tab. If NotVid starts again in this folder, this page comes back by itself." />
       </div>
     </div>
   );

@@ -10,6 +10,36 @@ export function StoppedBanner() {
   );
 }
 
+/** A newer NotVid tab took over, but this one has an unsaved note, so it stays (paused) until you send or drop it. */
+export function AwayBanner({ onTakeOver }: { onTakeOver: () => void }) {
+  return (
+    <div className="banner warn">
+      <span>
+        <b>NotVid is open in another tab.</b> This one is paused and keeps your unsaved note.
+      </span>
+      <span className="grow" />
+      <button className="soft small" onClick={onTakeOver}>
+        Use this tab
+      </button>
+    </div>
+  );
+}
+
+/** A newer NotVid tab took over, and the browser didn't let this one close itself. */
+export function AwayScreen({ onTakeOver }: { onTakeOver: () => void }) {
+  return (
+    <div className="signin">
+      <div className="signin-card">
+        <h1>NotVid is open in another tab</h1>
+        <p>A newer tab took over, so this one stopped playing and you can close it.</p>
+        <button className="soft away-take-over" onClick={onTakeOver}>
+          Use this tab instead
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ErrorBanner({ message }: { message: string }) {
   return <div className="banner warn">{message}</div>;
 }

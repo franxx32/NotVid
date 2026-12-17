@@ -1,4 +1,4 @@
-/* The centred card on the "Done" screen (done/DoneDialog.tsx). */
+/* The centred card on the "Done" screen (done/DoneDialog.tsx) and the "open in another tab" screen (app/Banners.tsx). */
 .signin {
   flex: 1;
   display: grid;
@@ -29,4 +29,21 @@
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 1px 5px;
+}
+.away-take-over {
+  margin-top: 16px;
+}
+
+/* "This tab closes in 3…" with Keep open (shared/TabClosing.tsx), in the Sent dialog and on the finished screen. */
+.signin-card .lead,
+.dialog .lead.tab-closing {
+  margin: 12px 0 0;
+}
+.lead.tab-closing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tab-closing b {
+  color: var(--text);
 }

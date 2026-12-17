@@ -7,8 +7,10 @@ import type { ServerState } from "./types";
  * (server-sent events on /api/events) whenever the notes change.
  *
  * - `connected` goes false when notvid stops; the page reconnects by itself.
+ * - `live` false (another tab took over, see app/useOneTab.ts) closes the
+ *   connection, so it doesn't use one of the browser's few connections.
  */
-export function useServerState() {
+export function useServerState(live = true) {
   const [state, setState] = useState<ServerState | null>(null);
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export function useServerState() {
   }, []);
 
   useEffect(() => {
+    if (!live) return;
     void reload();
     const events = new EventSource("/api/events");
     events.addEventListener("hello", () => {
@@ -40,7 +43,7 @@ export function useServerState() {
       void reload();
     };
     return () => events.close();
-  }, [reload]);
+  }, [reload, live]);
 
   return { state, connected, error };
 }

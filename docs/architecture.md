@@ -31,13 +31,13 @@ The review UI is a web page in your own browser; there is no native window (see 
 ## Review loop
 
 1. **The agent asks for a review.** It renders to a folder and runs `npx notvid review --wait ./out`.
-2. **The tab opens.** The binary starts the local server and opens the page in your default browser (also when a server for that folder is already running). The command then blocks.
+2. **The tab opens.** The binary starts the local server and opens the page in your default browser (also when a server for that folder is already running). A NotVid tab that was already open steps aside: it closes itself, or shows "open in another tab" if the browser won't allow that (`ui/src/app/useOneTab.ts`). The command then blocks.
 3. **You leave notes.** Each one is saved to `notvid.json` straight away. A frame note also saves a PNG of the frame with your drawing to `.notvid/snapshots/<id>.png`.
-4. **You send.** You click **Send to agent** in the Notes footer. The session is marked submitted, and the command waiting in step 2 prints a summary (text, or `--json`) and exits with code 0.
+4. **You send.** You click **Send to agent** in the Notes footer. The session is marked submitted, and the command waiting in step 2 prints a summary (text, or `--json`) and exits with code 0. If an agent was waiting, the tab says "This tab closes in 3…" and closes (**Keep open** stops it); the agent's next `review --wait` opens a fresh one.
 5. **The agent fixes and re-renders.** It reports any cuts with `notvid retime` and marks notes with `notvid resolve <id> "<what changed>"`.
 6. **The window updates.** The watcher sees the new file hash and records a new version. Open notes are moved to their new times using the time map. The window updates live and shows the "changed on disk" banner.
 7. **You close the loop.** Fixed notes show under **Resolved**, where you can **Reopen** them or click **Looks good**.
-8. **You finish.** **Done** (top right) ends the review. If an agent is waiting, its `review --wait` returns with `done: true` ("Review finished"), so it stops asking for rounds. Then NotVid stops (a plain `notvid` run exits too), and the tab says it can be closed. It reconnects by itself if NotVid starts again.
+8. **You finish.** **Done** (top right) ends the review. If an agent is waiting, its `review --wait` returns with `done: true` ("Review finished"), so it stops asking for rounds. Then NotVid stops (a plain `notvid` run exits too), and the tab closes itself after 3 seconds (**Keep open** stops it; if the browser won't let it close, it says it can be closed). A tab kept open reconnects by itself if NotVid starts again.
 
 ## Components
 

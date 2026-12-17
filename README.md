@@ -12,7 +12,7 @@ An agent renders a video (HyperFrames, Remotion, ffmpeg…) and opens it in NotV
 
 Images and sounds work too. Put PNG, JPEG, WebP, GIF, AVIF or BMP images next to the videos and draw on them to point at an area. Put MP3, WAV, OGG, Opus, M4A, AAC or FLAC sounds there and leave notes on a moment or a stretch of the waveform.
 
-To watch a long video again quickly, change the speed with the **1×** button on the play bar (0.25× to 2.5×), or with **Shift+<** and **Shift+>**. To pick a range precisely, zoom the timeline with **−** / **+** under it (or pinch, or ⌘/Ctrl + scroll) and drag the bar beside them to move along the video; **0** shows the whole video again.
+To jump around, use the **−10 −5 −3 −1** and **+1 +3 +5 +10** buttons just above the play bar (seconds back and forward). To watch a long video again quickly, change the speed with the **1×** button on the play bar (0.25× to 2.5×), or with **Shift+<** and **Shift+>**. To pick a range precisely, zoom the timeline with **−** / **+** under it (or pinch, or ⌘/Ctrl + scroll) and drag the bar beside them to move along the video; **0** shows the whole video again.
 
 You can also speak a note: hold **R** (or click the mic in a comment box) and talk. Hold R while the video plays and the note covers the part you talked over. This uses the browser's speech recognition, so it works in Chrome, Edge and Safari but not Firefox; Chrome sends the audio to Google to turn it into text.
 

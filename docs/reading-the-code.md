@@ -196,7 +196,7 @@ app/        App, ReviewScreen (wires everything together), TopBar, banners
 api/        types matching notvid.json, the HTTP client, useServerState (live updates)
 model/      pure functions over notes and frames (no React)
 review/     the review logic as hooks: draft, current video, playback, shortcuts, note actions
-player/     the video, drawing overlay, tool bar, play bar (volume, speed)
+player/     the video, drawing overlay, tool bar, play bar (volume, speed, skip buttons)
 drawing/    shapes: tools, geometry, how a shape is drawn, frame snapshots
 composer/   the comment boxes (floating, range, panel) and where they're placed
 timeline/   ruler, thumbnails, range bars and their tracks, dragging, zoom and its scroll bar

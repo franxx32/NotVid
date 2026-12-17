@@ -25,7 +25,7 @@ These come from review feedback. Keep them when building the real UI.
 - **Videos panel:** the videos in the folder sit in a **left sidebar**, never in tabs. Each row has a thumbnail, file name, version, length, format, and a count of open notes (or ✓ when there are none).
 - **On the video:**
   - Drawing tools are a **vertical glass strip at the top right of the video**: select, pen, circle, rectangle, arrow, then undo.
-  - A **glass play bar** floats at the bottom of the video, with previous/next frame, play, timecode, frame number, and a compact **"Comment…" field** (shortcut C).
+  - A **glass play bar** floats at the bottom of the video, with previous/next frame, play, timecode, frame number, and a compact **"Comment…" field** (shortcut C). Just above it, two lighter, see-through glass pills skip back (−10 −5 −3 −1 s, left of centre) and forward (+1 +3 +5 +10 s, right of centre).
   - Clicking that field expands it into a **comment panel** with Frame / Range / Whole video, the text, and Cancel / Comment. Drawn shapes and timeline ranges get their own box right next to them instead.
 - **Timeline:** attached directly under the video, in the same card: a ruler (drag to scrub), a thumbnail strip, and range tracks under it. Drag on the strip to comment on a range; drag bars to move or resize them.
 - **Notes panel:**

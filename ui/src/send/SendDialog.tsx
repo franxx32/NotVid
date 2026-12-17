@@ -4,6 +4,7 @@ import type { NoteKind, Project } from "../api/types";
 import { filesWord, kindLabel, mediaOf } from "../model/media";
 import { isOpen } from "../model/notes";
 import { plural } from "../shared/format";
+import { TabClosing } from "../shared/TabClosing";
 
 interface Props {
   project: Project;
@@ -141,10 +142,12 @@ function SentMessage({ round, agentWasWaiting, onClose }: { round: number; agent
       <h2>{agentWasWaiting ? "Sent to your agent" : "Saved for your agent"}</h2>
       <p className="lead">
         {agentWasWaiting
-          ? `Round ${round} is on its way. Notes update here as the agent marks them fixed.`
+          ? `Round ${round} is on its way. Your agent opens NotVid again with its next render.`
           : `Round ${round} is saved in notvid.json, but no agent is waiting right now. Ask your agent to run:`}
       </p>
       {!agentWasWaiting && <pre className="cmd mono">npx notvid review --wait</pre>}
+      {/* The agent opens a new tab with its next render. With no agent waiting, the tab stays: it shows what to run. */}
+      {agentWasWaiting && <TabClosing />}
       <div className="dialog-foot">
         <span className="grow" />
         <button className="primary" onClick={onClose} autoFocus>

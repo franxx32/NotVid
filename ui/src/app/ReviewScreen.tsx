@@ -29,7 +29,7 @@ import { VideoList } from "../videos/VideoList";
 import type { Mic } from "../voice/MicButton";
 import { useDictation, withSpoken } from "../voice/useDictation";
 import { useHoldToTalk } from "../voice/useHoldToTalk";
-import { ErrorBanner, OutdatedBanner, StoppedBanner, SwitchedBanner } from "./Banners";
+import { AwayBanner, ErrorBanner, OutdatedBanner, StoppedBanner, SwitchedBanner } from "./Banners";
 import { TopBar } from "./TopBar";
 
 /** A range spoken on a playing video or sound is at least this long, so a quick press still makes a visible bar. */
@@ -39,6 +39,12 @@ interface Props {
   server: ReturnType<typeof useServerState>;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
+  /** A newer NotVid tab took over (app/useOneTab.ts). */
+  away: boolean;
+  /** Let go of the page: called when `away` and nothing unsaved would be lost. */
+  onStepAside: () => void;
+  /** Make this tab the live one again. */
+  onTakeOver: () => void;
 }
 
 /**
@@ -46,7 +52,7 @@ interface Props {
  * A file is a video, an image (no timeline, no playing) or a sound (no picture, no drawing).
  * This component connects the pieces; the logic lives in the `review/` hooks.
  */
-export function ReviewScreen({ server, theme, onThemeChange }: Props) {
+export function ReviewScreen({ server, theme, onThemeChange, away, onStepAside, onTakeOver }: Props) {
   const { state, connected, error } = server;
   const project = state?.project ?? null;
   const videos = useMemo(() => project?.videos ?? [], [project]);
@@ -308,6 +314,14 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
     },
   });
 
+  // ---------- another tab took over ----------
+  // Stop playing, and let go of the page unless that would lose an unsaved note.
+  useEffect(() => {
+    if (!away) return;
+    videoRef.current?.pause();
+    if (!draft.isPending) onStepAside();
+  }, [away, draft.isPending, onStepAside]);
+
   // ---------- page ----------
   if (finished) {
     return (
@@ -326,7 +340,8 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
         <VideoList videos={videos} selected={current.file} onSelect={chooseVideo} />
 
         <main className="center">
-          {!connected && <StoppedBanner />}
+          {away && <AwayBanner onTakeOver={onTakeOver} />}
+          {!connected && !away && <StoppedBanner />}
           {error && connected && <ErrorBanner message={error} />}
           {isOutdated && video && newest && (
             <OutdatedBanner file={video.file} newestVersion={newest.v} movedNotes={movedOnNewest} onReload={() => current.showVersion(video.file, newest.v)} />
@@ -363,6 +378,7 @@ export function ReviewScreen({ server, theme, onThemeChange }: Props) {
               timelineWindow={timelineZoom}
               onTogglePlay={playback.togglePlay}
               onStep={step}
+              onSkip={playback.skipBy}
             />
             {media !== "image" && (
               <Timeline

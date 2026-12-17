@@ -20,12 +20,14 @@ interface Props {
   volume: ReturnType<typeof useVolume>;
   speed: ReturnType<typeof useSpeed>;
   onStep: (frames: number) => void;
+  onSkip: (seconds: number) => void;
   onTogglePlay: () => void;
   onComment: () => void;
 }
 
 /**
  * Glass bar at the bottom of the video: step, play, volume, time, frame number, speed, and "Comment…".
+ * Above it, the skip buttons: back on the left, forward on the right.
  * A sound has no frame number (and the arrows step 0.1 s); an image has only its size and "Comment…".
  */
 export function PlayBar(p: Props) {
@@ -45,27 +47,49 @@ export function PlayBar(p: Props) {
   }
   const stepUnit = p.media === "audio" ? "0.1 s" : "frame";
   return (
-    <div className="glass playbar">
-      <button className="icon" title={`Back ${stepUnit} (←)`} onClick={() => p.onStep(-1)}>
-        <svg viewBox="0 0 24 24">
-          <path d="M15 6l-6 6 6 6" />
-        </svg>
-      </button>
-      <button className="play" title="Play / pause (Space)" onClick={p.onTogglePlay}>
-        <svg viewBox="0 0 24 24">{p.playing ? <path d="M8 5v14M16 5v14" /> : <path d="M7 4.5v15l13-7.5z" className="solid" />}</svg>
-      </button>
-      <button className="icon" title={`Forward ${stepUnit} (→)`} onClick={() => p.onStep(1)}>
-        <svg viewBox="0 0 24 24">
-          <path d="M9 6l6 6-6 6" />
-        </svg>
-      </button>
-      <Volume {...p.volume} />
-      <span className="timecode mono">
-        {timecode(p.time)} <span className="dim">/ {timecode(p.duration)}</span>
-      </span>
-      {p.media === "video" && <span className="frame-no mono">f {p.frame}</span>}
-      <SpeedMenu {...p.speed} />
-      {p.showCommentButton && <CommentPill {...p} />}
+    <>
+      <SkipBar onSkip={p.onSkip} />
+      <div className="glass playbar">
+        <button className="icon" title={`Back ${stepUnit} (←)`} onClick={() => p.onStep(-1)}>
+          <svg viewBox="0 0 24 24">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        <button className="play" title="Play / pause (Space)" onClick={p.onTogglePlay}>
+          <svg viewBox="0 0 24 24">{p.playing ? <path d="M8 5v14M16 5v14" /> : <path d="M7 4.5v15l13-7.5z" className="solid" />}</svg>
+        </button>
+        <button className="icon" title={`Forward ${stepUnit} (→)`} onClick={() => p.onStep(1)}>
+          <svg viewBox="0 0 24 24">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+        <Volume {...p.volume} />
+        <span className="timecode mono">
+          {timecode(p.time)} <span className="dim">/ {timecode(p.duration)}</span>
+        </span>
+        {p.media === "video" && <span className="frame-no mono">f {p.frame}</span>}
+        <SpeedMenu {...p.speed} />
+        {p.showCommentButton && <CommentPill {...p} />}
+      </div>
+    </>
+  );
+}
+
+/** Seconds the skip buttons jump, nearest first. */
+const SKIPS = [1, 3, 5, 10];
+
+/** Two glass pills over the bottom of the video: −10 −5 −3 −1 left of the centre, +1 +3 +5 +10 right of it. */
+function SkipBar({ onSkip }: { onSkip: (seconds: number) => void }) {
+  const button = (seconds: number) => (
+    <button key={seconds} className="mono" title={`${seconds < 0 ? "Back" : "Forward"} ${Math.abs(seconds)} s`} onClick={() => onSkip(seconds)}>
+      {seconds < 0 ? "−" : "+"}
+      {Math.abs(seconds)}
+    </button>
+  );
+  return (
+    <div className="skipbar">
+      <div className="glass skip-group">{[...SKIPS].reverse().map((seconds) => button(-seconds))}</div>
+      <div className="glass skip-group">{SKIPS.map(button)}</div>
     </div>
   );
 }

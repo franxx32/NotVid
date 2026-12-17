@@ -56,6 +56,8 @@ interface Props {
   timelineWindow: { start: number; zoom: number };
   onTogglePlay: () => void;
   onStep: (frames: number) => void;
+  /** Jump this many seconds (negative: back). */
+  onSkip: (seconds: number) => void;
 }
 
 /**
@@ -186,6 +188,7 @@ export function Player(p: Props) {
           volume={volume}
           speed={p.speed}
           onStep={p.onStep}
+          onSkip={p.onSkip}
           onTogglePlay={p.onTogglePlay}
           onComment={p.onOpenComment}
         />
