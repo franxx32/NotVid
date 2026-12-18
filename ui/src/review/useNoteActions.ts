@@ -1,7 +1,8 @@
 import { type Dispatch, type RefObject, type SetStateAction, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
-import type { Note, NoteStatus, Project, Version, Video } from "../api/types";
-import { captureFrame, captureImage } from "../drawing/snapshot";
+import type { Note, NoteStatus, Project, Shape, Version, Video } from "../api/types";
+import { captureCompositionFrame, captureFrame, captureImage } from "../drawing/snapshot";
+import { CompositionPlayable, type Playable, RemotionPlayable } from "../player/playable";
 import { mediaOf } from "../model/media";
 import { frameAt, timeOfFrame } from "../model/frames";
 import { anchorFor, frameOf } from "../model/notes";
@@ -13,7 +14,7 @@ interface Options {
   video: Video | null;
   version: Version | undefined;
   fps: number;
-  videoRef: RefObject<HTMLVideoElement | null>;
+  videoRef: RefObject<Playable | null>;
   /** The picture, when the file is an image. */
   imageRef: RefObject<HTMLImageElement | null>;
   draft: Draft;
@@ -97,7 +98,15 @@ export function useNoteActions(options: Options) {
         // A moment: just the time.
         const t = frameAt(player.currentTime, fps) / fps;
         note = await api.addNote({ file: video.file, kind: "frame", t, text });
-      } else if (comment.kind === "frame" && player) {
+      } else if (comment.kind === "frame" && (player instanceof CompositionPlayable || player instanceof RemotionPlayable)) {
+        // A frame of a live composition: save now; HyperFrames or Remotion draws the frame for the snapshot meanwhile.
+        const frame = draft.shapesFrame ?? frameAt(player.currentTime, fps);
+        const shapes = draft.shapesFrame === null || draft.shapesFrame === frame ? draft.shapes : [];
+        note = await api.addNote({ file: video.file, kind: "frame", t: frame / fps, text, shapes });
+        draft.clearShapes();
+        const shown = player instanceof RemotionPlayable ? player.iframe : player.element;
+        void attachCompositionFrame(note.id, video.file, frame, shapes, shown.clientWidth);
+      } else if (comment.kind === "frame" && player instanceof HTMLVideoElement) {
         const frame = draft.shapesFrame ?? frameAt(player.currentTime, fps);
         const shapes = draft.shapesFrame === null || draft.shapesFrame === frame ? draft.shapes : [];
         const snapshot = await captureFrame(player, frame, fps, shapes);
@@ -120,6 +129,16 @@ export function useNoteActions(options: Options) {
       showToast(`Couldn't save the note: ${errorMessage(error)}`);
     } finally {
       setSaving(false);
+    }
+  }
+
+  /** Have HyperFrames or Remotion draw a composition's frame, draw the note's shapes on it, and attach it to the note. */
+  async function attachCompositionFrame(id: string, file: string, frame: number, shapes: Shape[], shownWidth: number) {
+    try {
+      const snapshot = await captureCompositionFrame(file, frame, fps, shapes, shownWidth);
+      await api.attachSnapshot(id, snapshot);
+    } catch (error) {
+      if (find(id)) showToast(`No picture of the frame for ${id}: ${errorMessage(error)}`);
     }
   }
 

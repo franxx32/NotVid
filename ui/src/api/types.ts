@@ -6,8 +6,11 @@
  * on audio, it's a moment (a time, no drawing). "video" is the whole file.
  */
 export type NoteKind = "frame" | "range" | "video";
-/** What kind of file is under review. */
-export type MediaKind = "video" | "image" | "audio";
+/**
+ * What kind of file is under review. A "composition" is a HyperFrames project played live,
+ * without rendering; its `file` is the project's `index.html` (`promo/index.html`).
+ */
+export type MediaKind = "video" | "image" | "audio" | "composition";
 export type NoteStatus = "open" | "fixed" | "accepted";
 /** How sure we are about a note's position on a newer version. */
 export type Confidence = "same" | "agent" | "unconfirmed" | "removed";
@@ -91,6 +94,12 @@ export interface ServerState {
   dir: string;
   name: string;
   agentWaiting: boolean;
+  /** Where live compositions play from: NotVid's stage server, on its own port. */
+  stage?: string | null;
+  /** Each Remotion composition's player page on the stage (`/__notvid/remotion/…`), by file. */
+  players?: Record<string, string>;
+  /** Remotion projects whose last build failed. */
+  buildErrors?: { project: string; message: string }[];
   project: Project;
 }
 

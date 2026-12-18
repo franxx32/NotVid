@@ -31,6 +31,9 @@ export const api = {
   moveRange: (id: string, version: number, start: number, end: number) =>
     request<void>("PATCH", `/api/notes/${id}`, { version, start, end }),
 
+  /** Add the snapshot to a saved note (a composition's frame is drawn after the note is saved). */
+  attachSnapshot: (id: string, snapshot: string) => request<void>("PATCH", `/api/notes/${id}`, { snapshot }),
+
   /** Change what a note says. */
   editText: (id: string, text: string) => request<void>("PATCH", `/api/notes/${id}`, { text }),
 

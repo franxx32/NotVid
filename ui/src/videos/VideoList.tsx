@@ -1,5 +1,5 @@
 import type { Version, Video } from "../api/types";
-import { filesWord, mediaOf } from "../model/media";
+import { compositionEngine, filesWord, mediaOf } from "../model/media";
 import { isOpen, latestVersion } from "../model/notes";
 import { aspectLabel, shortTime } from "../shared/format";
 
@@ -19,7 +19,7 @@ export function VideoList({ videos, selected, onSelect }: Props) {
       </div>
       <div className="video-list">
         {videos.length === 0 && (
-          <p className="empty">Nothing to review in this folder yet. Add a video (.mp4, .mov, .webm), an image (.png, .jpg, .webp) or a sound (.mp3, .wav, .ogg) and it shows up here.</p>
+          <p className="empty">Nothing to review in this folder yet. Add a video (.mp4, .mov, .webm), an image (.png, .jpg, .webp), a sound (.mp3, .wav, .ogg) or a HyperFrames project folder and it shows up here.</p>
         )}
         {videos.map((video) => (
           <VideoRow key={video.file} video={video} selected={video.file === selected} onSelect={() => onSelect(video.file)} />
@@ -32,7 +32,7 @@ export function VideoList({ videos, selected, onSelect }: Props) {
 function VideoRow({ video, selected, onSelect }: { video: Video; selected: boolean; onSelect: () => void }) {
   const version = latestVersion(video);
   const media = mediaOf(video);
-  const details = video.missing ? "missing from folder" : version ? describe(media, version) : "";
+  const details = video.missing ? "missing from folder" : version ? describe(media, video.file, version) : "";
   const src = version ? `/media/${encodeURIComponent(video.file)}?v=${version.v}` : null;
 
   return (
@@ -42,6 +42,7 @@ function VideoRow({ video, selected, onSelect }: { video: Video; selected: boole
         {!video.missing && src && media === "video" && <video src={`${src}#t=1`} muted preload="metadata" />}
         {!video.missing && src && media === "image" && <img src={src} alt="" loading="lazy" draggable={false} />}
         {media === "audio" && <SoundIcon />}
+        {media === "composition" && <CompositionIcon />}
       </div>
       <div className="meta">
         <span className="file mono">{video.file}</span>
@@ -52,11 +53,25 @@ function VideoRow({ video, selected, onSelect }: { video: Video; selected: boole
   );
 }
 
-/** "v2 · 0:24 · 16:9", "v1 · image · 1200×800", "v1 · sound · 0:12". */
-function describe(media: Video["media"], version: Version): string {
+/** "v2 · 0:24 · 16:9", "v1 · image · 1200×800", "v1 · sound · 0:12", "v3 · live Remotion · 2:39 · 9:16". */
+function describe(media: Video["media"], file: string, version: Version): string {
   if (media === "image") return `v${version.v} · image${version.width ? ` · ${version.width}×${version.height}` : ""}`;
   if (media === "audio") return `v${version.v} · sound · ${shortTime(version.duration)}`;
+  if (media === "composition") {
+    const tool = compositionEngine(file) === "remotion" ? "Remotion" : "HyperFrames";
+    return `v${version.v} · live ${tool} · ${shortTime(version.duration)} · ${aspectLabel(version.width, version.height)}`;
+  }
   return `v${version.v} · ${shortTime(version.duration)} · ${aspectLabel(version.width, version.height)}`;
+}
+
+/** A composition (HyperFrames, Remotion), played live: a frame with a play mark. */
+function CompositionIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M10 9.5v5l4.5-2.5z" />
+    </svg>
+  );
 }
 
 function SoundIcon() {

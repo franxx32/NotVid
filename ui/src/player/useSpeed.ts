@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { loadSetting, saveSetting } from "../shared/storage";
+import type { Playable } from "./playable";
 
 /** Playback speeds to choose from, like YouTube's, up to 2.5×. */
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5];
@@ -8,7 +9,7 @@ export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5];
 export const speedLabel = (speed: number) => `${speed}×`;
 
 /** The player's playback speed, remembered in this browser. */
-export function useSpeed(videoRef: RefObject<HTMLVideoElement | null>, src: string | null) {
+export function useSpeed(videoRef: RefObject<Playable | null>, src: string | null) {
   const [speed, setSpeedState] = useState(() => {
     const saved = Number.parseFloat(loadSetting("speed") ?? "");
     return SPEEDS.includes(saved) ? saved : 1;

@@ -6,13 +6,16 @@ import { RangeComposer } from "../composer/RangeComposer";
 import { boundingBox } from "../drawing/geometry";
 import type { Tool } from "../drawing/tools";
 import { frameAt } from "../model/frames";
+import { compositionEngine } from "../model/media";
 import type { Draft } from "../review/useDraft";
 import type { CommentDraft } from "../review/types";
 import { useElementSize } from "../shared/useElementSize";
 import { AudioCard } from "./AudioCard";
 import { BlurredBackdrop } from "./BlurredBackdrop";
+import { CompositionStage } from "./CompositionStage";
 import { DrawingOverlay } from "./DrawingOverlay";
 import { fitFrame } from "./fitFrame";
+import type { Playable } from "./playable";
 import { PlayBar } from "./PlayBar";
 import { ToolBar } from "./ToolBar";
 import type { useSpeed } from "./useSpeed";
@@ -20,9 +23,12 @@ import { useVolume } from "./useVolume";
 import type { Mic } from "../voice/MicButton";
 
 interface Props {
-  /** Video, image or sound. A sound plays in a hidden <video>, so the same player code works for it. */
+  /**
+   * Video, image, sound or live composition. A sound plays in a hidden <video>, and a composition in
+   * HyperFrames' or Remotion's player dressed as one (player/playable.ts), so the same player code works for them.
+   */
   media: MediaKind;
-  videoRef: RefObject<HTMLVideoElement | null>;
+  videoRef: RefObject<Playable | null>;
   /** The picture, for an image. */
   imageRef: RefObject<HTMLImageElement | null>;
   /** URL of the file, or null when there's nothing to show. */
@@ -87,6 +93,16 @@ export function Player(p: Props) {
   const focusBox = focusShape ? toStagePixels(boundingBox(focusShape), frameBox) : null;
 
   const comment = draft.comment;
+
+  /** A <video> is a Playable as it is: the page's ref holds it. */
+  const videoElementRef = p.videoRef as RefObject<HTMLVideoElement | null>;
+
+  /** With the select tool, a click on the picture unselects the shape, else plays / pauses. */
+  function clickPicture() {
+    if (p.tool !== "select") return;
+    if (draft.selectedShape !== null) draft.setSelectedShape(null);
+    else p.onTogglePlay();
+  }
   const floatsBesideShape = comment?.kind === "frame" && focusBox !== null;
   const floatsOverRange = comment?.kind === "range" && draft.range !== null && p.duration > 0;
 
@@ -108,25 +124,30 @@ export function Player(p: Props) {
           onLoad={(event) => p.onImageSize({ w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })}
           onClick={() => draft.selectedShape !== null && draft.setSelectedShape(null)}
         />
+      ) : p.media === "composition" ? (
+        <CompositionStage
+          playerRef={p.videoRef}
+          src={p.src!}
+          engine={compositionEngine(p.fileName ?? "")}
+          fps={p.fps}
+          frameBox={frameBox}
+          onClick={clickPicture}
+        />
       ) : p.media === "audio" ? (
         <>
           {/* A <video> plays sounds too, and the clock, playback and volume code all work on it. */}
-          <video ref={p.videoRef} src={p.src!} className="audio-element" preload="auto" />
+          <video ref={videoElementRef} src={p.src!} className="audio-element" preload="auto" />
           <AudioCard fileName={p.fileName} codec={p.codec} duration={p.duration} playing={p.playing} onTogglePlay={p.onTogglePlay} />
         </>
       ) : (
         <video
-          ref={p.videoRef}
+          ref={videoElementRef}
           src={p.src!}
           className="video"
           style={{ left: frameBox.x, top: frameBox.y, width: frameBox.w, height: frameBox.h }}
           playsInline
           preload="auto"
-          onClick={() => {
-            if (p.tool !== "select") return;
-            if (draft.selectedShape !== null) draft.setSelectedShape(null);
-            else p.onTogglePlay();
-          }}
+          onClick={clickPicture}
         />
       )}
 

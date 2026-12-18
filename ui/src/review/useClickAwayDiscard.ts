@@ -27,7 +27,7 @@ export function useClickAwayDiscard(options: { isPending: boolean; hasText: bool
       if (hasText) deselect();
       else discard();
       // A click on the video that only dismisses the draft shouldn't also start playback.
-      if (event.target instanceof HTMLVideoElement) swallowNextClick();
+      if (event.target instanceof HTMLVideoElement || (event.target instanceof Element && event.target.closest(".composition"))) swallowNextClick();
     };
     // Capture phase: we see the press before anything on the page handles it.
     document.addEventListener("pointerdown", onPointerDown, true);

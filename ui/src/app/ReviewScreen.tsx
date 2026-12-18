@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DoneDialog, FinishedScreen } from "../done/DoneDialog";
-import type { Note, Shape } from "../api/types";
+import type { MediaKind, Note, ServerState, Shape } from "../api/types";
 import type { useServerState } from "../api/useServerState";
 import { DEFAULT_TOOL, type Tool } from "../drawing/tools";
 import { frameAt } from "../model/frames";
-import { AUDIO_ARROW_STEP, AUDIO_STEPS_PER_SECOND, mediaOf, NOTE_KINDS } from "../model/media";
+import { AUDIO_ARROW_STEP, AUDIO_STEPS_PER_SECOND, compositionEngine, mediaOf, NOTE_KINDS } from "../model/media";
 import { countMovedNotes, cutsIn, isOpen, openNoteCount, placeNotes, savedShapesOn } from "../model/notes";
 import { type NoteFilter, NotesPanel } from "../notes/NotesPanel";
+import type { Playable } from "../player/playable";
 import { Player } from "../player/Player";
+import { useHyperframesPlayer } from "../player/useHyperframesPlayer";
 import { speedLabel, useSpeed } from "../player/useSpeed";
 import { useClock } from "../player/useClock";
 import { useClickAwayDiscard, useDiscardOnFrameChange } from "../review/useClickAwayDiscard";
@@ -31,6 +33,22 @@ import { useDictation, withSpoken } from "../voice/useDictation";
 import { useHoldToTalk } from "../voice/useHoldToTalk";
 import { AwayBanner, ErrorBanner, OutdatedBanner, StoppedBanner, SwitchedBanner } from "./Banners";
 import { TopBar } from "./TopBar";
+
+/**
+ * Where the page loads a file from. A file comes from this server; a composition plays from NotVid's
+ * stage server, another origin, so its scripts can't reach this page (crates/notvid/src/server/stage.rs):
+ * a HyperFrames one from its project folder, a Remotion one from its current build.
+ */
+function mediaUrl(file: string, media: MediaKind, v: number, state: ServerState | null): string | null {
+  if (media !== "composition") return `/media/${encodeURIComponent(file)}?v=${v}`;
+  const stage = state?.stage;
+  if (!stage) return null;
+  if (compositionEngine(file) === "remotion") {
+    const page = state.players?.[file];
+    return page ? `${stage}${page}&v=${v}` : null;
+  }
+  return `${stage}/${file.split("/").map(encodeURIComponent).join("/")}?v=${v}`;
+}
 
 /** A range spoken on a playing video or sound is at least this long, so a quick press still makes a visible bar. */
 const MIN_TALK_SECONDS = 0.5;
@@ -63,13 +81,18 @@ export function ReviewScreen({ server, theme, onThemeChange, away, onStepAside, 
   const media = mediaOf(video);
   // A sound has no frames; the page counts it in hundredths of a second (see model/media.ts).
   const fps = media === "audio" ? AUDIO_STEPS_PER_SECOND : version?.fps || 30;
-  const src = video && !video.missing && version ? `/media/${encodeURIComponent(video.file)}?v=${version.v}` : null;
+  // A HyperFrames composition needs HyperFrames' player, loaded the first time one is opened. Until then there's nothing to play.
+  const isHyperframes = media === "composition" && !!video && compositionEngine(video.file) === "hyperframes";
+  const hyperframes = useHyperframesPlayer(isHyperframes);
+  const playable = !isHyperframes || hyperframes.ready;
+  const src = video && !video.missing && version && playable ? mediaUrl(video.file, media, version.v, state ?? null) : null;
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<Playable>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   /** The image's size, once it has loaded (ffprobe may not have told us). */
   const [imageSize, setImageSize] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => setImageSize(null), [src]);
+  // Frame callbacks need a <video> showing pictures; a composition's player reports its time instead.
   const clock = useClock(videoRef, src ?? "", media === "video");
   const playback = usePlayback(videoRef, fps);
   /** ← / →: a frame of a video, a tenth of a second of a sound. */
@@ -343,6 +366,13 @@ export function ReviewScreen({ server, theme, onThemeChange, away, onStepAside, 
           {away && <AwayBanner onTakeOver={onTakeOver} />}
           {!connected && !away && <StoppedBanner />}
           {error && connected && <ErrorBanner message={error} />}
+          {hyperframes.error && isHyperframes && <ErrorBanner message={hyperframes.error} />}
+          {state?.buildErrors?.map((failed) => (
+            <ErrorBanner
+              key={failed.project}
+              message={`${failed.message}. Showing the last build that worked until it's fixed.`}
+            />
+          ))}
           {isOutdated && video && newest && (
             <OutdatedBanner file={video.file} newestVersion={newest.v} movedNotes={movedOnNewest} onReload={() => current.showVersion(video.file, newest.v)} />
           )}

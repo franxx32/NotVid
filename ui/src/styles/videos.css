@@ -87,12 +87,14 @@
   object-fit: cover;
   display: block;
 }
-.video-row .thumb.audio {
+.video-row .thumb.audio,
+.video-row .thumb.composition {
   display: grid;
   place-items: center;
   color: var(--muted);
 }
-.video-row .thumb.audio svg {
+.video-row .thumb.audio svg,
+.video-row .thumb.composition svg {
   width: 20px;
   height: 20px;
   fill: none;

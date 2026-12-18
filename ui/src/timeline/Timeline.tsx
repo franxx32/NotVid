@@ -62,7 +62,8 @@ export function Timeline(p: Props) {
   const duration = p.duration || 1;
 
   const isAudio = p.media === "audio";
-  const thumbnails = useThumbnails(isAudio ? null : p.src, p.duration, p.aspect);
+  // Frames are grabbed from the video file; a live composition has none, so its strip stays empty.
+  const thumbnails = useThumbnails(p.media === "video" ? p.src : null, p.duration, p.aspect);
   const { slots, wanted } = thumbnailSlots(width, STRIP_HEIGHT * p.aspect, zoom.start, zoom.end, p.duration);
   const wantedKey = wanted.join(",");
   const { request } = thumbnails;

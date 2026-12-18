@@ -19,6 +19,8 @@ pub struct ServerState {
     /// `review --wait` processes in other terminals that hold `/api/agent` open.
     pub agents_waiting_elsewhere: Arc<AtomicUsize>,
     pub port: u16,
+    /// The stage's port: the server that plays HyperFrames compositions (see `stage.rs`). 0 if none.
+    pub stage_port: u16,
     /// The reviewer pressed "Done": `notvid` stops when this fires.
     pub quit: Arc<Notify>,
 }
@@ -32,8 +34,14 @@ impl ServerState {
             agent_waiting_here: Arc::new(AtomicBool::new(agent_waiting)),
             agents_waiting_elsewhere: Arc::new(AtomicUsize::new(0)),
             port,
+            stage_port: 0,
             quit: Arc::new(Notify::new()),
         }
+    }
+
+    pub fn with_stage(mut self, stage_port: u16) -> Self {
+        self.stage_port = stage_port;
+        self
     }
 
     /// Stop the server in a moment, after the current response has gone out.

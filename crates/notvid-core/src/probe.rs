@@ -20,7 +20,7 @@ pub struct VideoInfo {
 impl VideoInfo {
     /// Used when ffprobe is missing or fails; the UI reads the real length and size from the player.
     pub fn unknown(media: MediaKind) -> Self {
-        let fps = if media == MediaKind::Video { 30.0 } else { 0.0 };
+        let fps = if matches!(media, MediaKind::Video | MediaKind::Composition) { 30.0 } else { 0.0 };
         VideoInfo { duration: 0.0, fps, width: 0, height: 0, codec: None }
     }
 }
@@ -31,7 +31,14 @@ pub fn probe(file: &Path, media: MediaKind) -> Result<VideoInfo> {
         MediaKind::Video => probe_video(file),
         MediaKind::Image => probe_image(file),
         MediaKind::Audio => probe_audio(file),
+        MediaKind::Composition => probe_composition(file),
     }
+}
+
+/// A composition: what its root element says. No ffprobe needed.
+fn probe_composition(page: &Path) -> Result<VideoInfo> {
+    let info = crate::composition::read_info(page)?;
+    Ok(VideoInfo { duration: info.duration, fps: info.fps, width: info.width, height: info.height, codec: None })
 }
 
 fn probe_video(file: &Path) -> Result<VideoInfo> {

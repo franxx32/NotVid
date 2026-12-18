@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MediaKind } from "../api/types";
+import { isMovingPicture } from "../model/media";
 import { timecode } from "../shared/format";
 import { canDictate } from "../voice/useDictation";
 import { SPEEDS, speedLabel, type useSpeed } from "./useSpeed";
@@ -67,7 +68,7 @@ export function PlayBar(p: Props) {
         <span className="timecode mono">
           {timecode(p.time)} <span className="dim">/ {timecode(p.duration)}</span>
         </span>
-        {p.media === "video" && <span className="frame-no mono">f {p.frame}</span>}
+        {isMovingPicture(p.media) && <span className="frame-no mono">f {p.frame}</span>}
         <SpeedMenu {...p.speed} />
         {p.showCommentButton && <CommentPill {...p} />}
       </div>

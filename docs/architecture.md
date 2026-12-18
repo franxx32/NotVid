@@ -149,6 +149,27 @@ When the agent cuts, inserts or retimes, the notes have to move with the video.
   - seeking (HTTP Range) is reliable;
   - the page and the video share one origin, so drawing a frame to a canvas for the snapshot PNG isn't blocked.
 
+## Live HyperFrames compositions
+
+A HyperFrames project plays in NotVid without a render. It is listed as a third moving-picture kind, `"media": "composition"`, named by its entry page (`index.html`, or `promo/index.html` for a project one folder down). The code: `notvid-core/src/composition.rs` (finding projects, versions, reading length and frame rate), `notvid-core/src/hyperframes.rs` (snapshots), `notvid/src/server/stage.rs` (serving), `ui/src/player/CompositionStage.tsx` and `playable.ts` (playing).
+
+- **Finding them:** a folder whose `index.html` has a `data-composition-id` root is one project. Otherwise each direct subfolder with such an `index.html` is one. Length, size and frame rate come from the root's `data-duration`, `data-width`, `data-height` and `data-fps` (default 30).
+- **Versions:** the version hash is BLAKE3 over every file of the project (paths and bytes for source files, path, size and time for media), leaving out hidden folders, `node_modules`, `renders` and `notvid.json`. The watcher watches the folder recursively, so a save anywhere in the project makes a new version and the page reloads the player with `?v=<n>`. `retime` works on the entry as on a video file.
+- **Playing:** the page loads HyperFrames' player (`@hyperframes/player`, the `<hyperframes-player>` element, copied into `dist/hyperframes/` at build time and loaded only when a composition is opened). `CompositionPlayable` wraps it in the part of the `<video>` API the page uses (`currentTime`, `play`, `pause`, the events), so the play bar, timeline, keys, speed and drawing work unchanged. Pauses and seeks land on the start of a frame, as a render shows it.
+- **The stage:** the composition's HTML and scripts are the agent's code, so they never run on the review page's origin. A second server, the *stage*, on its own random port (so its own origin), serves only the project files, and adds HyperFrames' runtime script to the entry page. It has the same Host and Origin checks as the main server, refuses cross-site fetches, and sends `Content-Security-Policy: frame-ancestors` naming only the review page. Hidden files and `notvid.json` are not served.
+- **Snapshots:** a canvas can't read a cross-origin frame, so the browser doesn't draw the snapshot. The note is saved at once. Then `GET /api/frame?file=&t=` runs `hyperframes snapshot --at <t>` (about 3 s; `hyperframes` from `PATH`, else `npx --yes hyperframes`, or `NOTVID_HYPERFRAMES`), the page draws the person's shapes on that PNG, and attaches it to the note with `PATCH /api/notes/<id>`.
+
+## Live Remotion compositions
+
+A Remotion project plays without a render too. Its compositions are React code, so NotVid builds the project and plays the build. The code: `notvid-core/src/remotion/` (`mod.rs`: finding projects, building, versions, stills; `config.js`, `player.mjs`, `compositions.cjs`: the JavaScript it hands to Remotion), `ui/src/player/playable.ts` (`RemotionPlayable`).
+
+- **Finding them:** a folder whose `package.json` depends on `remotion` (the reviewed folder, or one directly inside it). Each composition is an entry named by its id: `Reel`, or `promo/Reel`. Remotion ids never contain a dot, which tells them from files.
+- **Building:** `node <project>/node_modules/@remotion/cli/... bundle --config=<NotVid's config>` with the project's own Remotion, into `.notvid/remotion/<project>/<hash>/` (about a second with rspack; the newest three builds are kept). NotVid's config (written to the project's `node_modules/.cache/notvid/`) imports the project's `remotion.config.*` first, so its bundler overrides still apply, then adds two plugins: one records the files the bundler read, the other swaps the Studio UI module that Remotion's page loads in a normal browser for `player.mjs`. The render mode of that page, which `remotion still` drives, is untouched, so one build is both NotVid's player and Remotion's render page. The build's `public/` is a link to the project's, so footage isn't copied. Then `compositions.cjs` asks `@remotion/renderer` for each composition's length, size and frame rate (about 2 s, in headless Chrome).
+- **Versions:** the hash covers the files the bundler read (outside `node_modules`, even outside the reviewed folder), `public/`, `package.json` and the config. A cheap stamp (sizes, newest time) of the same files decides whether to hash at all. The watcher also watches the folders of read files that are outside the reviewed folder. Builds run before the notes lock is taken (`prepare_folder`), so the page stays responsive. A failed build keeps the last good one and shows its error (`buildErrors` in `/api/state`).
+- **Playing:** the stage serves builds at `/__notvid/remotion/<project>/<build>/`, and `/api/state` gives each composition's page (`players`). The page shows it in an `<iframe>`; `player.mjs` plays it with `@remotion/player` (props resolved with `calculateMetadata()`), and the two talk by `postMessage`: play, pause, seek, rate, volume in; the frame on screen and play state out. `RemotionPlayable` turns that into the `<video>` API the page uses.
+- **Snapshots:** `GET /api/frame` runs `remotion still <build> <id> --frame=<n>` (about 2 s).
+- **Tested with** Remotion 4.0.540. The swap depends on how Remotion 4 loads its Studio; if a future version changes that, the page shows Remotion's read-only Studio instead of NotVid's player, and the player never reports ready.
+
 ## Local server security
 
 Any web page you visit can send requests to `127.0.0.1`, so listening only on 127.0.0.1 isn't enough. The server (`crates/notvid/src/server/security.rs`, `guard`) adds two checks:
@@ -225,7 +246,8 @@ docs/                   this folder
 | 0.2 | Versions, `retime` and time map, the "changed on disk" banner, Resolved section with Reopen and Looks good |
 | 0.3 | MCP server, ffmpeg proxy for unplayable formats |
 | 0.4 | ~~npm packages for all platforms, CI releases~~ done early, in 0.1 |
-| Later | Maybe a Tauri window (see [web-only](#web-only-for-now)); frame matching without a time map; links back to HyperFrames/Remotion composition source |
+| Next | Live HyperFrames and Remotion compositions, no render (see [HyperFrames](#live-hyperframes-compositions), [Remotion](#live-remotion-compositions)) |
+| Later | Maybe a Tauri window (see [web-only](#web-only-for-now)); frame matching without a time map; links back to composition source |
 
 ## Open questions
 

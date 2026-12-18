@@ -4,6 +4,8 @@ You made a video (with HyperFrames, Remotion, ffmpeg, or anything else). NotVid 
 
 It works the same way for **images** (PNG, JPEG, WebP, GIF, AVIF, BMP: notes on an area of the picture) and **sounds** (MP3, WAV, OGG, Opus, M4A, AAC, FLAC: notes on a moment or a time range). See [Images and sounds](#images-and-sounds).
 
+**HyperFrames and Remotion projects need no render at all.** NotVid plays the composition live, straight from the project, and each saved edit is a new version. See [Live compositions (no render)](#live-compositions-no-render).
+
 This guide is also built into the program: `npx notvid guide` prints it.
 
 ## Install
@@ -123,6 +125,43 @@ The text output uses those words:
 - If you crop an image or change its width-to-height ratio, its area notes are marked `(position unconfirmed)`, since the drawings may no longer sit on the same thing. Resizing without changing the ratio is fine.
 - SVG files aren't reviewed (a browser can run scripts inside an SVG). Export a PNG to review it.
 
+## Live compositions (no render)
+
+HyperFrames and Remotion projects are reviewed **live**: NotVid plays the composition from the project, so you don't render an MP4 for the review. Each one is listed with `"media": "composition"` in `--json`. Notes are a video's: `frame` (time, frame number, drawings and a snapshot), `range` and `video`.
+
+### HyperFrames
+
+A HyperFrames project (a folder whose `index.html` has a root element with `data-composition-id`) is reviewed **live**: NotVid plays it with HyperFrames' own player, so you don't render an MP4 for the review. Point `review` at the project, or at a folder that holds projects:
+
+```bash
+npx notvid review ./my-video --wait      # the project itself: its entry is index.html
+npx notvid review ./videos --wait        # projects in folders inside it: promo/index.html, intro/index.html
+```
+
+- The composition is listed by its page, e.g. `promo/index.html`, with `"media": "composition"` in `--json`. In text it reads `promo/index.html (HyperFrames composition, live, v2, 12.00 s)`.
+- Frame numbers count at the root's `data-fps`, else 30.
+- **Each save is a new version.** NotVid watches the project's files (HTML, CSS, scripts, assets; not hidden folders, `node_modules` or `renders/`). The page reloads the composition by itself. Don't render to show a fix.
+- The snapshot of a frame note is drawn by HyperFrames (`hyperframes snapshot`) a few seconds after the note is saved, so it shows what a render would. NotVid runs `hyperframes` from `PATH`, else `npx --yes hyperframes`; set `NOTVID_HYPERFRAMES=/path/to/hyperframes` to choose. If the person sends within those seconds, a note can come without its snapshot: run `npx notvid list` again a moment later.
+- **Timing changes:** run `retime` *before you save* the change, with the entry as the file: `npx notvid retime promo/index.html --cut 5.00-10.00` (from the folder you reviewed). Saving is the new version that uses it up.
+- Render the final MP4 when the person is happy, as usual (`npx hyperframes render`).
+
+### Remotion
+
+A Remotion project (a folder whose `package.json` depends on `remotion`, with its packages installed) is built by NotVid with the project's own Remotion (`remotion bundle`, a second or two) and played with `@remotion/player`. Point `review` at the project, or at a folder that holds projects:
+
+```bash
+npx notvid review ./my-video --wait      # the project itself: compositions are listed by id, e.g. Reel
+npx notvid review ./videos --wait        # projects in folders inside it: promo/Reel, promo/Reel-Square
+```
+
+- **Every composition** in the project is listed, by its id: `Reel`, or `promo/Reel` for a project one folder down. In text it reads `Reel (Remotion composition, live, v2, 158.73 s)`. Length, size and frame rate are Remotion's own, after `calculateMetadata()`, with the default props.
+- **Each save is a new version.** NotVid rebuilds when a file the build read changes (your code, imported JSON and images, even outside the project folder), or `public/`, `package.json` or `remotion.config.*`. The page reloads by itself. Don't render to show a fix.
+- **If a save doesn't build** (a syntax error), the page says so and keeps showing the last build that worked. Fix it and save again.
+- The snapshot of a frame note is drawn by `remotion still` from the same build a few seconds after the note is saved, so it shows exactly what a render would.
+- **Timing changes:** run `retime` *before you save* the change, with the composition as the file: `npx notvid retime Reel --cut 5.00-10.00`, or `npx notvid retime promo/Reel …` from the folder above. Saving is the new version that uses it up.
+- NotVid writes its build helpers into the project's `node_modules/.cache/notvid/` and its builds into `.notvid/remotion/` of the reviewed folder. Neither needs committing.
+- Render the final MP4 when the person is happy, as usual (`npx remotion render`).
+
 ## 3. Report timing changes (only if timing changes)
 
 If your fix cuts, inserts, or speeds up part of the video, say so **before** re-rendering. NotVid then moves every note to the same moment in the new render. Without this, notes keep their old times and get marked "position unconfirmed".
@@ -171,6 +210,7 @@ With `--json`, the report has `"done": true`. Stop the loop: don't run `review -
 - Look at snapshots for frame and area notes before changing anything.
 - Report cuts and speed changes with `retime` before re-rendering.
 - Keep file names stable between renders.
+- For HyperFrames and Remotion projects under review: don't render for the review; save, and NotVid shows the new version.
 - `.notvid/` holds snapshots, a lock file and server details; add `.notvid/` to `.gitignore` if the folder is in git. `notvid.json` can be committed if the person wants the review history.
 
 ## Tell your agent about NotVid

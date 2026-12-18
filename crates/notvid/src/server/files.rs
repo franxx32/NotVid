@@ -17,6 +17,11 @@ use tower_http::services::ServeFile;
 #[allow_missing = true]
 struct ReviewPage;
 
+/// A file of the built review page, e.g. the HyperFrames runtime for the stage.
+pub fn embedded(path: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
+    ReviewPage::get(path).map(|file| file.data)
+}
+
 /// `GET /media/{file}`: a video, image or sound from the folder. `ServeFile` handles HTTP
 /// Range requests, which the player needs for seeking.
 pub async fn video(State(state): State<ServerState>, UrlPath(file): UrlPath<String>, request: Request) -> Response {

@@ -7,12 +7,15 @@
 use super::state::ServerState;
 use anyhow::{Context, Result};
 use axum::Json;
-use axum::extract::{Path as UrlPath, State};
-use axum::http::StatusCode;
+use axum::extract::{Path as UrlPath, Query, State};
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use base64::Engine;
-use notvid_core::model::{Note, NoteStatus, Project};
+use notvid_core::composition;
+use notvid_core::hyperframes;
+use notvid_core::model::{MediaKind, Note, NoteStatus, Project};
 use notvid_core::notes::{self, NewNote, NewPosition};
+use notvid_core::remotion;
 use notvid_core::{Store, report, session};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -28,12 +31,82 @@ pub async fn ping(State(state): State<ServerState>) -> Json<Value> {
 /// `GET /api/state`: everything the page shows.
 pub async fn get_state(State(state): State<ServerState>) -> ApiResult<Json<Value>> {
     let project = state.store.read()?;
+    let dir = state.store.dir();
+    // Where each Remotion composition's current build plays, on the stage.
+    let mut players = serde_json::Map::new();
+    for name in remotion::find_projects(dir) {
+        let Some(build) = remotion::latest(dir, &name) else { continue };
+        for facts in &build.compositions {
+            let page = format!(
+                "/{}{}/index.html?composition={}",
+                super::stage::REMOTION_PATH,
+                remotion::build_path(&name, &build),
+                facts.id
+            );
+            players.insert(remotion::entry(&name, &facts.id), Value::String(page));
+        }
+    }
+    let build_errors: Vec<Value> = remotion::build_errors(dir)
+        .into_iter()
+        .map(|(name, message)| json!({ "project": name, "message": message }))
+        .collect();
     Ok(Json(json!({
-        "dir": state.store.dir(),
+        "dir": dir,
         "name": state.store.name(),
         "agentWaiting": state.is_agent_waiting(),
+        // Where live compositions play from (see `stage.rs`).
+        "stage": (state.stage_port != 0).then(|| super::stage::url(state.stage_port)),
+        "players": players,
+        "buildErrors": build_errors,
         "project": project,
     })))
+}
+
+#[derive(Deserialize)]
+pub struct FrameQuery {
+    /// A composition's entry, e.g. `promo/index.html` or `promo/Reel`.
+    file: String,
+    /// Seconds.
+    t: f64,
+}
+
+/// `GET /api/frame?file=promo/index.html&t=12.4`: a PNG of a composition's frame, drawn by
+/// HyperFrames or Remotion. The page draws the note's shapes on it and saves it as the snapshot.
+pub async fn composition_frame(
+    State(state): State<ServerState>,
+    Query(query): Query<FrameQuery>,
+) -> ApiResult<Response> {
+    let project = state.store.read()?;
+    let video = project.video(&query.file).filter(|video| video.media == MediaKind::Composition);
+    let known = composition::is_entry(&query.file) || remotion::is_entry(&query.file);
+    let Some(video) = video.filter(|_| known && query.t.is_finite() && query.t >= 0.0) else {
+        return Err(anyhow::anyhow!("{} isn't a composition", query.file).into());
+    };
+    let fps = video.latest().map(|version| version.fps).filter(|fps| *fps > 0.0).unwrap_or(30.0);
+    let dir = state.store.dir().to_path_buf();
+    // One folder per request, so two notes saved at once don't share it.
+    let out_dir = state.store.data_dir().join("frames").join(next_frame_id().to_string());
+    let file = query.file.clone();
+    let png = tokio::task::spawn_blocking(move || {
+        let png = if composition::is_entry(&file) {
+            hyperframes::snapshot_frame(&composition::project_dir(&dir, &file), query.t, &out_dir)
+        } else {
+            let frame = (query.t * fps + 1e-6).floor() as u64;
+            fs::create_dir_all(&out_dir)
+                .map_err(anyhow::Error::from)
+                .and_then(|_| remotion::still(&dir, &file, frame, &out_dir.join("frame.png")))
+        };
+        let _ = fs::remove_dir_all(&out_dir);
+        png
+    })
+    .await??;
+    Ok(([(header::CONTENT_TYPE, "image/png")], png).into_response())
+}
+
+fn next_frame_id() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 // ---------- notes ----------
@@ -108,6 +181,8 @@ pub struct UpdateNoteBody {
     t: Option<f64>,
     start: Option<f64>,
     end: Option<f64>,
+    /// A snapshot made after the note was saved (a composition's frame takes a few seconds).
+    snapshot: Option<String>,
 }
 
 impl UpdateNoteBody {
@@ -129,7 +204,11 @@ pub async fn update_note(
     Json(body): Json<UpdateNoteBody>,
 ) -> ApiResult<StatusCode> {
     let position = body.new_position()?;
-    change_project(&state, move |project, _| {
+    let snapshot_png = match &body.snapshot {
+        Some(data_url) => Some(decode_data_url(data_url).context("bad snapshot")?),
+        None => None,
+    };
+    change_project(&state, move |project, store| {
         if let Some(status) = body.status {
             notes::set_status(project, &id, status)?;
         }
@@ -139,6 +218,10 @@ pub async fn update_note(
         if let Some(position) = position {
             let version = body.version.context("moving a note needs the version it is on")?;
             notes::move_note(project, &id, version, position)?;
+        }
+        if let Some(png) = snapshot_png {
+            let note = notes::find_note_mut(project, &id)?;
+            note.snapshot = Some(save_snapshot(store, &id, &png)?);
         }
         Ok(())
     })

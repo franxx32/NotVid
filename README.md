@@ -10,6 +10,8 @@ An agent renders a video (HyperFrames, Remotion, ffmpeg…) and opens it in NotV
 - on a **time range**, dragged on the timeline,
 - on the **whole video**.
 
+**HyperFrames and Remotion projects need no render.** Open a project folder (or a folder of them) and NotVid plays the composition live: a HyperFrames one with HyperFrames' own player, straight from its HTML; a Remotion one with `@remotion/player`, from a quick build made with the project's own Remotion. Every saved edit shows up as a new version in a few seconds, and frame notes still get an exact snapshot, drawn by `hyperframes snapshot` or `remotion still`. Render the MP4 once, at the end.
+
 Images and sounds work too. Put PNG, JPEG, WebP, GIF, AVIF or BMP images next to the videos and draw on them to point at an area. Put MP3, WAV, OGG, Opus, M4A, AAC or FLAC sounds there and leave notes on a moment or a stretch of the waveform.
 
 To jump around, use the **−10 −5 −3 −1** and **+1 +3 +5 +10** buttons just above the play bar (seconds back and forward). To watch a long video again quickly, change the speed with the **1×** button on the play bar (0.25× to 2.5×), or with **Shift+<** and **Shift+>**. To pick a range precisely, zoom the timeline with **−** / **+** under it (or pinch, or ⌘/Ctrl + scroll) and drag the bar beside them to move along the video; **0** shows the whole video again.

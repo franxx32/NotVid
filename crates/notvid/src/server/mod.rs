@@ -6,6 +6,7 @@
 //! - [`security`]: who may talk to the server.
 //! - [`api`], [`live`], [`files`]: the handlers.
 //! - [`watcher`]: notices new renders in the folder.
+//! - [`stage`]: a second server, on its own port, that serves HyperFrames compositions to the player.
 //! - [`server_file`]: `.notvid/server.json`, so other `notvid` runs can find this server.
 //! - [`other_server`]: talking to a server that another `notvid` process started.
 
@@ -16,6 +17,7 @@ pub mod other_server;
 mod routes;
 mod security;
 mod server_file;
+mod stage;
 mod state;
 mod watcher;
 
@@ -23,7 +25,7 @@ pub use state::ServerState;
 
 use anyhow::Result;
 use notvid_core::Store;
-use notvid_core::folder::sync_folder;
+use notvid_core::folder::{prepare_folder, sync_folder};
 use server_file::ServerFile;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -62,7 +64,8 @@ pub async fn start(store: Store, port: u16, agent_waiting: bool) -> Result<Runni
     let listener = bind(port, previous.as_ref()).await?;
     let address = listener.local_addr()?;
 
-    let state = ServerState::new(store.clone(), address.port(), agent_waiting);
+    let stage_port = stage::start(store.clone(), address.port()).await?;
+    let state = ServerState::new(store.clone(), address.port(), agent_waiting).with_stage(stage_port);
     let watcher = watcher::watch_folder(store.clone(), state.changes.clone())?;
     let app = routes::router(state.clone());
     // `tokio::spawn` runs the server in the background, so `start` can return.
@@ -78,6 +81,7 @@ pub async fn start(store: Store, port: u16, agent_waiting: bool) -> Result<Runni
 async fn sync_folder_in_background(store: Arc<Store>) -> Result<()> {
     tokio::task::spawn_blocking(move || {
         let dir = store.dir().to_path_buf();
+        prepare_folder(&dir); // Remotion builds, outside the notes lock
         store.update(|project| sync_folder(project, &dir))
     })
     .await??; // the first `?` is "did the thread finish", the second "did the sync work"

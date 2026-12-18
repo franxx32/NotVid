@@ -50,7 +50,10 @@ impl Video {
 /// What kind of file is under review. It decides which notes make sense:
 /// - video: frame notes (with drawings), range notes, whole-file notes;
 /// - image: notes on an area (drawings, no time) and whole-file notes;
-/// - audio: notes on a moment (a time, no drawing), range notes, whole-file notes.
+/// - audio: notes on a moment (a time, no drawing), range notes, whole-file notes;
+/// - composition: a HyperFrames project played live, without rendering. Its notes are
+///   a video's. The entry's `file` is its `index.html` (`promo/index.html`), and a
+///   version is a change to any of the project's files (see [`crate::folder`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MediaKind {
@@ -58,6 +61,7 @@ pub enum MediaKind {
     Video,
     Image,
     Audio,
+    Composition,
 }
 
 impl MediaKind {
@@ -65,12 +69,13 @@ impl MediaKind {
         *self == MediaKind::Video
     }
 
-    /// "video", "image", "audio".
+    /// "video", "image", "audio", "composition".
     pub fn label(self) -> &'static str {
         match self {
             MediaKind::Video => "video",
             MediaKind::Image => "image",
             MediaKind::Audio => "audio",
+            MediaKind::Composition => "composition",
         }
     }
 
@@ -92,6 +97,7 @@ pub struct Version {
     /// 1 for the first render we saw, then 2, 3…
     pub v: u32,
     /// Hash of the file's bytes, to tell a real new render from a touched file.
+    /// For a composition, a hash of the project's files.
     pub hash: String,
     /// Length in seconds (0 for images).
     pub duration: f64,

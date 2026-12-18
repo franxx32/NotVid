@@ -1,12 +1,13 @@
 import { type RefObject, useEffect, useState } from "react";
 import { clamp } from "../shared/dom";
 import { loadSetting, saveSetting } from "../shared/storage";
+import type { Playable } from "./playable";
 
 /** Videos can be loud, so a first visit starts at half volume. */
 const DEFAULT_VOLUME = 0.5;
 
 /** The player's volume (0–1) and mute switch, remembered in this browser. */
-export function useVolume(videoRef: RefObject<HTMLVideoElement | null>, src: string | null) {
+export function useVolume(videoRef: RefObject<Playable | null>, src: string | null) {
   const [volume, setVolumeState] = useState(() => {
     const saved = Number.parseFloat(loadSetting("volume") ?? "");
     return Number.isFinite(saved) ? clamp(saved, 0, 1) : DEFAULT_VOLUME;

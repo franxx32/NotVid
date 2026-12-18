@@ -40,7 +40,11 @@ pub fn report_text(report: &Report) -> String {
             plural(report.open, "open note"),
             plural(
                 report.videos.len(),
-                if report.videos.iter().all(|video| video.media.is_video()) { "video" } else { "file" }
+                if report.videos.iter().all(|video| matches!(video.media, MediaKind::Video | MediaKind::Composition)) {
+                    "video"
+                } else {
+                    "file"
+                }
             )
         );
     }
@@ -52,6 +56,10 @@ pub fn report_text(report: &Report) -> String {
             MediaKind::Video => format!("v{}, {:.2} s", video.version, video.duration),
             MediaKind::Image => format!("image, v{}, {}×{}", video.version, video.width, video.height),
             MediaKind::Audio => format!("audio, v{}, {:.2} s", video.version, video.duration),
+            MediaKind::Composition => {
+                let tool = if crate::composition::is_entry(&video.file) { "HyperFrames" } else { "Remotion" };
+                format!("{tool} composition, live, v{}, {:.2} s", video.version, video.duration)
+            }
         };
         let _ = writeln!(out, "\n  {} ({about})", video.file);
         for note in &video.notes {
@@ -60,6 +68,9 @@ pub fn report_text(report: &Report) -> String {
     }
     if !report.done {
         out.push_str(NEXT_STEPS);
+        if report.videos.iter().any(|video| video.media == MediaKind::Composition) {
+            out.push_str(COMPOSITION_STEPS);
+        }
     }
     out
 }
@@ -70,6 +81,12 @@ Next: fix the notes and re-render. Then mark each one with
   npx notvid resolve <id> \"<what you changed>\"
 If you cut or retimed a video or a sound, run this before re-rendering so notes stay in place:
   npx notvid retime <file> --cut START-END   (or --insert AT:LEN, --speed START-END:FACTOR)
+";
+
+/// A composition plays live: saving its files is the new version.
+const COMPOSITION_STEPS: &str =
+    "Live compositions (HyperFrames, Remotion) play in NotVid as they are: don't render them for the review.
+Each save is a new version. If you change a composition's timing, run `npx notvid retime` before saving.
 ";
 
 fn write_note(out: &mut String, media: MediaKind, note: &ReportNote) {
@@ -118,7 +135,7 @@ fn position_text(media: MediaKind, kind: NoteKind, at: &Anchor) -> String {
             _ => "—".into(),
         },
         NoteKind::Video => match media {
-            MediaKind::Video => "whole video".into(),
+            MediaKind::Video | MediaKind::Composition => "whole video".into(),
             MediaKind::Image => "whole image".into(),
             MediaKind::Audio => "whole sound".into(),
         },

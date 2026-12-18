@@ -1,9 +1,10 @@
 import { type RefObject, useCallback } from "react";
 import { frameAt, lastFrame, timeOfFrame } from "../model/frames";
 import { clamp } from "../shared/dom";
+import type { Playable } from "../player/playable";
 
-/** Play, pause, seek and step frames on the <video>. */
-export function usePlayback(videoRef: RefObject<HTMLVideoElement | null>, fps: number) {
+/** Play, pause, seek and step frames on the <video> or composition player. */
+export function usePlayback(videoRef: RefObject<Playable | null>, fps: number) {
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;

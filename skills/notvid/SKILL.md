@@ -9,6 +9,8 @@ NotVid opens the video in the user's browser. They leave notes on frames (with d
 
 Images and sounds in the same folder work too. On an image, a `frame` note is an **area** (a drawing and a snapshot, no time) and there are no ranges. On a sound, a `frame` note is a **moment** (a time, no drawing). `--json` marks them `"media": "image"` / `"audio"`; `npx notvid guide` has the details.
 
+**HyperFrames and Remotion projects play live, without rendering.** Run `review` on the project folder (or a folder of projects). A HyperFrames composition is listed as `index.html` / `promo/index.html`, a Remotion one by its id, `Reel` / `promo/Reel`; both have `"media": "composition"`. Don't render for the review: each saved edit is a new version and the page reloads it. Run `retime <folder>/<entry> …` *before saving* a timing change. Frame snapshots are drawn by `hyperframes snapshot` or `remotion still` a few seconds after a note is saved. A Remotion project needs its packages installed (`npm install`).
+
 Full guide: run `npx notvid guide` (once per session is enough).
 
 ## Loop

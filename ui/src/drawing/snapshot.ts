@@ -23,6 +23,24 @@ export function captureImage(image: HTMLImageElement, shapes: Shape[]): string |
   return capture(image, image.naturalWidth, image.naturalHeight, image.clientWidth, shapes);
 }
 
+/**
+ * A PNG data URL of frame `frame` of a HyperFrames composition with `shapes` drawn on it.
+ * There is no video to copy the frame from, so the server has HyperFrames draw it (a few seconds).
+ * `shownWidth` is how wide the picture is on screen, so strokes keep their thickness.
+ */
+export async function captureCompositionFrame(file: string, frame: number, fps: number, shapes: Shape[], shownWidth: number): Promise<string> {
+  const response = await fetch(`/api/frame?file=${encodeURIComponent(file)}&t=${frame / fps}`);
+  if (!response.ok) {
+    const { error } = await response.json().catch(() => ({ error: response.statusText }));
+    throw new Error(error ?? response.statusText);
+  }
+  const picture = await createImageBitmap(await response.blob());
+  const url = capture(picture, picture.width, picture.height, shownWidth, shapes);
+  picture.close();
+  if (!url) throw new Error("couldn't draw on the frame");
+  return url;
+}
+
 /** Draw `picture` (scaled down to MAX_WIDTH) and the shapes on it, as a PNG data URL. */
 function capture(picture: CanvasImageSource, pictureWidth: number, pictureHeight: number, shownWidth: number, shapes: Shape[]) {
   const width = Math.min(pictureWidth, MAX_WIDTH);

@@ -1,13 +1,14 @@
 import { type RefObject, useEffect, useState } from "react";
+import type { Playable } from "./playable";
 
 /**
- * What the <video> is doing: current time, playing or not, length and picture size.
+ * What the <video> (or composition player) is doing: current time, playing or not, length and picture size.
  * The time updates on every frame shown, using `requestVideoFrameCallback`
  * where the browser has it (much more often than the `timeupdate` event).
  * A sound has no frames to call back on (`hasFrames` false): then the time is
  * read on every screen refresh while it plays.
  */
-export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string, hasFrames = true) {
+export function useClock(ref: RefObject<Playable | null>, src: string, hasFrames = true) {
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -20,7 +21,8 @@ export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string, h
     let stopped = false;
     /** Start time of the frame on screen, from the browser's frame callback. */
     let shown: number | null = null;
-    const hasRVFC = hasFrames && typeof (v as { requestVideoFrameCallback?: unknown }).requestVideoFrameCallback === "function";
+    const video = v instanceof HTMLVideoElement ? v : null;
+    const hasRVFC = hasFrames && !!video && typeof video.requestVideoFrameCallback === "function";
     /** Without frame callbacks: read the time on each screen refresh while playing. */
     let refresh = 0;
     const followWhilePlaying = () => {
@@ -30,9 +32,9 @@ export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string, h
     const onFrame = (_now: number, meta: VideoFrameCallbackMetadata) => {
       shown = meta.mediaTime;
       setT(meta.mediaTime);
-      if (!stopped) handle = v.requestVideoFrameCallback(onFrame);
+      if (!stopped) handle = video!.requestVideoFrameCallback(onFrame);
     };
-    if (hasRVFC) handle = v.requestVideoFrameCallback(onFrame);
+    if (hasRVFC) handle = video!.requestVideoFrameCallback(onFrame);
 
     const sync = () => setT(v.currentTime);
     const onPlay = () => {
@@ -64,7 +66,7 @@ export function useClock(ref: RefObject<HTMLVideoElement | null>, src: string, h
     setPlaying(false);
     return () => {
       stopped = true;
-      if (hasRVFC) v.cancelVideoFrameCallback(handle);
+      if (hasRVFC) video!.cancelVideoFrameCallback(handle);
       cancelAnimationFrame(refresh);
       v.removeEventListener("play", onPlay);
       v.removeEventListener("pause", onPause);

@@ -9,4 +9,4 @@ mod remap;
 mod sync;
 
 pub use files::{is_media, media_kind};
-pub use sync::sync_folder;
+pub use sync::{prepare_folder, sync_folder};

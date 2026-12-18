@@ -6,6 +6,8 @@
 //! - [`store`]: reading and safely writing that file.
 //! - [`notes`]: adding, editing, moving and deleting notes.
 //! - [`folder`]: noticing new videos and new renders in the folder.
+//! - [`composition`], [`hyperframes`] and [`remotion`]: HyperFrames and Remotion projects,
+//!   reviewed live without rendering.
 //! - [`timemap`] and [`retime`]: how a cut or speed change moves notes.
 //! - [`report`]: what the agent reads after "Send to agent".
 //!
@@ -13,16 +15,20 @@
 //! or `Err(error)`. The `?` after a call means "if this failed, stop here and
 //! pass the error up to my caller".
 
+pub mod composition;
 pub mod folder;
+pub mod hyperframes;
 pub mod model;
 pub mod notes;
 pub mod probe;
+pub mod remotion;
 pub mod report;
 pub mod retime;
 pub mod session;
 pub mod store;
 pub mod time;
 pub mod timemap;
+pub mod tools;
 
 pub use store::Store;
 

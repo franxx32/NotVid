@@ -21,7 +21,7 @@ export function swallowNextClick() {
 }
 
 /** Set `video.currentTime` and wait until the browser has that frame ready. */
-export function seekAndWait(video: HTMLVideoElement, time: number): Promise<void> {
+export function seekAndWait(video: Pick<HTMLVideoElement, "currentTime" | "addEventListener">, time: number): Promise<void> {
   return new Promise((resolve) => {
     video.addEventListener("seeked", () => resolve(), { once: true });
     video.currentTime = time;

@@ -6,6 +6,7 @@ import type { DrawingTool, Tool } from "../drawing/tools";
 import { frameAt, timeOfFrame } from "../model/frames";
 import type { Draft } from "../review/useDraft";
 import { clamp } from "../shared/dom";
+import type { Playable } from "./playable";
 
 type Point = [number, number];
 
@@ -20,7 +21,7 @@ const PEN_MIN_STEP = 0.003;
 const SELECTION_PAD = 8;
 
 interface Props {
-  videoRef: RefObject<HTMLVideoElement | null>;
+  videoRef: RefObject<Playable | null>;
   /** Where the picture is on the stage, in pixels. */
   frameBox: Box;
   fps: number;
