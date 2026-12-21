@@ -109,7 +109,11 @@ export function useNoteActions(options: Options) {
       } else if (comment.kind === "frame" && player instanceof HTMLVideoElement) {
         const frame = draft.shapesFrame ?? frameAt(player.currentTime, fps);
         const shapes = draft.shapesFrame === null || draft.shapesFrame === frame ? draft.shapes : [];
-        const snapshot = await captureFrame(player, frame, fps, shapes);
+        // A video that won't load must not hold up the note: it still has its time and drawing.
+        const snapshot = await captureFrame(player, frame, fps, shapes).catch((error) => {
+          showToast(`Saved without a picture of the frame: ${errorMessage(error)}`);
+          return undefined;
+        });
         note = await api.addNote({ file: video.file, kind: "frame", t: frame / fps, text, shapes, snapshot });
         draft.clearShapes();
       } else if (comment.kind === "range") {

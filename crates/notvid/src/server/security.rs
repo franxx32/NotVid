@@ -125,4 +125,33 @@ mod tests {
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
         assert_eq!(response.headers().get(header::LOCATION).unwrap(), "/");
     }
+
+    async fn submit(state: &ServerState, body: serde_json::Value) -> StatusCode {
+        let request = Request::post("/api/submit")
+            .header(header::HOST, HOST)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        send(state, request).await.status()
+    }
+
+    #[tokio::test]
+    async fn trying_to_send_again_does_not_send_twice() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_state(&dir);
+        assert_eq!(submit(&state, json!({ "message": "" })).await, StatusCode::OK);
+        assert_eq!(submit(&state, json!({ "message": "", "afterRound": 0 })).await, StatusCode::OK);
+        assert_eq!(state.store.read().unwrap().session.round, 1, "the first try had arrived");
+        assert_eq!(submit(&state, json!({ "message": "", "afterRound": 1 })).await, StatusCode::OK);
+        assert_eq!(state.store.read().unwrap().session.round, 2, "the first try had not arrived");
+    }
+
+    #[tokio::test]
+    async fn sending_from_another_folders_page_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = test_state(&dir);
+        assert_eq!(submit(&state, json!({ "dir": "/somewhere/else" })).await, StatusCode::BAD_REQUEST);
+        assert_eq!(submit(&state, json!({ "dir": state.store.dir() })).await, StatusCode::OK);
+        assert_eq!(state.store.read().unwrap().session.round, 1);
+    }
 }

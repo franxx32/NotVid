@@ -32,6 +32,16 @@ pub enum Launched {
     Started(RunningServer),
 }
 
+impl Launched {
+    /// The review page's address.
+    pub fn url(&self) -> String {
+        match self {
+            Launched::Reused { url } => url.clone(),
+            Launched::Started(server) => server.url(),
+        }
+    }
+}
+
 /// Start the server, or reuse one already running for this folder, and open
 /// the review page in the default browser.
 pub async fn launch(args: &OpenArgs, agent_waiting: bool) -> Result<Launched> {

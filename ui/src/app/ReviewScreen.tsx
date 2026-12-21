@@ -122,7 +122,16 @@ export function ReviewScreen({ server, theme, onThemeChange, away, onStepAside, 
   const [finished, setFinished] = useState<{ agentWasWaiting: boolean } | null>(null);
   const wasConnected = useRef(connected);
   useEffect(() => {
-    if (connected && !wasConnected.current) setFinished(null);
+    if (connected && !wasConnected.current) {
+      setFinished(null);
+      // A video that failed to load while NotVid was away stays broken until it is loaded again.
+      const player = videoRef.current;
+      if (player instanceof HTMLVideoElement && player.error) {
+        const at = player.currentTime;
+        player.load();
+        player.currentTime = at;
+      }
+    }
     wasConnected.current = connected;
   }, [connected]);
   const [toast, showToast] = useToast();
@@ -456,7 +465,7 @@ export function ReviewScreen({ server, theme, onThemeChange, away, onStepAside, 
         />
       </div>
 
-      {sendOpen && project && <SendDialog project={project} agentWaiting={!!state?.agentWaiting} onClose={() => setSendOpen(false)} />}
+      {sendOpen && state && project && <SendDialog dir={state.dir} project={project} agentWaiting={!!state?.agentWaiting} connected={connected} onClose={() => setSendOpen(false)} />}
       {doneOpen && (
         <DoneDialog
           openNotes={openNoteCount(project)}

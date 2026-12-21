@@ -15,6 +15,8 @@ export interface NewNote {
 }
 
 export interface SubmitResult {
+  /** The number of the round that was sent. */
+  round: number;
   open: number;
   videos: number;
   agentWaiting: boolean;
@@ -42,18 +44,30 @@ export const api = {
   /** Undo a delete: put `note` back on `file`. The answer has its id, which may be new. */
   restoreNote: (file: string, note: Note, snapshot?: string) => request<Note>("POST", "/api/notes/restore", { file, note, snapshot }),
 
-  /** "Send to agent". */
-  submit: (message: string) => request<SubmitResult>("POST", "/api/submit", { message }),
+  /**
+   * "Send to agent", for the folder `dir` that the page shows. When trying again after a failure, pass the round from before the first try
+   * (`afterRound`): if that try did arrive and only its answer got lost, the round isn't sent twice.
+   */
+  submit: (dir: string, message: string, afterRound?: number) => request<SubmitResult>("POST", "/api/submit", { dir, message, afterRound }),
 
   /** "Done": tells a waiting agent the review is over, then NotVid stops. */
   done: () => request<{ agentWaiting: boolean }>("POST", "/api/done"),
 };
+
+/** The request got no answer: NotVid stopped, or is starting again. */
+export class NotRunningError extends Error {
+  constructor() {
+    super("NotVid isn't running right now");
+  }
+}
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const response = await fetch(url, {
     method,
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => {
+    throw new NotRunningError(); // the browser only says "Failed to fetch"
   });
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({ error: response.statusText }));

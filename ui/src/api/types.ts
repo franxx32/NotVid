@@ -80,6 +80,8 @@ export interface Session {
   status: "reviewing" | "submitted" | "done";
   submittedAt?: string;
   message?: string;
+  /** Sent, but no agent has picked it up yet. */
+  undelivered?: boolean;
 }
 
 export interface Project {

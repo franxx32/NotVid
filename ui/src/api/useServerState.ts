@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "./client";
+import { api, errorMessage } from "./client";
 import type { ServerState } from "./types";
 
 /**
@@ -15,15 +15,23 @@ export function useServerState(live = true) {
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const loading = useRef(false);
+  /** Something changed while loading: what is on its way may be too old, so load once more. */
+  const loadAgain = useRef(false);
 
   const reload = useCallback(async () => {
-    if (loading.current) return;
+    if (loading.current) {
+      loadAgain.current = true;
+      return;
+    }
     loading.current = true;
     try {
-      setState(await api.getState());
-      setError(null);
+      do {
+        loadAgain.current = false;
+        setState(await api.getState());
+        setError(null);
+      } while (loadAgain.current);
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
     } finally {
       loading.current = false;
     }

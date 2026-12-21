@@ -54,6 +54,15 @@ pub struct Session {
     /// The optional "note for all videos" written in the send dialog.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// "Send to agent" was pressed, but no `review --wait` has printed this round yet.
+    /// The next one prints it right away instead of waiting for another.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub undelivered: bool,
+}
+
+/// `skip_serializing_if` wants a function that takes a reference.
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

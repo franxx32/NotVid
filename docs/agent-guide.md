@@ -43,6 +43,7 @@ npx notvid review ./out --wait --timeout 540
 - Opens the review page in the person's browser and waits. It prints the notes and exits when they click **Send to agent**, or **Done** when they're finished (see "When the person is done").
 - **Never run plain `npx notvid` yourself:** it keeps the server running until Ctrl-C (or the person clicks Done), so your command would never finish. `review --wait` starts the server, waits, and stops it.
 - Exit codes: `0` notes sent or review finished (printed on stdout), `3` timed out. On `3`, run the same command again to keep waiting. Nothing is lost: notes are saved as the person writes them. While you're not waiting, the page says NotVid stopped, and it reconnects by itself when you run `review` again (it doesn't open a second tab).
+- If the person clicked **Send to agent** while you weren't waiting, `review --wait` prints those notes and exits right away, without opening the page.
 - People take minutes to review. If your tool calls have a time limit, set `--timeout` a little under it (e.g. `540` for a 10-minute limit) and repeat on exit code 3, or run the command in the background and wait for it.
 - Add `--json` for machine-readable output (below). Add `--no-open` to not open a browser (e.g. on a remote machine); the command prints the address (`http://127.0.0.1:<port>/`) for the person to open.
 - Tell the person what you're doing, e.g. "I've opened the video in NotVid. Leave notes and click Send to agent when you're done."

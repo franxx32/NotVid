@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api/client";
+import { api, errorMessage, NotRunningError } from "../api/client";
 import type { NoteKind, Project } from "../api/types";
 import { filesWord, kindLabel, mediaOf } from "../model/media";
 import { isOpen } from "../model/notes";
@@ -7,31 +7,64 @@ import { plural } from "../shared/format";
 import { TabClosing } from "../shared/TabClosing";
 
 interface Props {
+  /** The folder under review. */
+  dir: string;
   project: Project;
   agentWaiting: boolean;
+  /** False while NotVid isn't running; the page reconnects by itself. */
+  connected: boolean;
   onClose: () => void;
 }
 
-/** "Send to agent": a summary of the open notes, an optional message, then a confirmation. */
-export function SendDialog({ project, agentWaiting, onClose }: Props) {
+/** How often to try again while NotVid isn't running. */
+const RETRY_MS = 1500;
+
+/**
+ * "Send to agent": a summary of the open notes, an optional message, then a confirmation.
+ * If NotVid isn't running (an agent's `review --wait` just ended, say), the round is sent
+ * as soon as it runs again.
+ */
+export function SendDialog({ dir: currentDir, project, agentWaiting, connected, onClose }: Props) {
+  /** The folder when the dialog opened: the page may reconnect to a NotVid for another one. */
+  const [dir] = useState(currentDir);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ agentWasWaiting: boolean; round: number } | null>(null);
+  /** Send was pressed but got no answer: the round there was before that. It is tried again until it gets one. */
+  const [unansweredAfter, setUnansweredAfter] = useState<number | null>(null);
+  const waiting = unansweredAfter !== null;
 
   async function send() {
     if (sending) return;
+    const roundBefore = unansweredAfter ?? project.session.round;
     setSending(true);
     setError(null);
     try {
-      const result = await api.submit(message.trim());
-      setSent({ agentWasWaiting: result.agentWaiting, round: project.session.round + 1 });
+      const result = await api.submit(dir, message.trim(), unansweredAfter ?? undefined);
+      setUnansweredAfter(null);
+      setSent({ agentWasWaiting: result.agentWaiting, round: result.round });
     } catch (e) {
-      setError(String(e));
+      if (e instanceof NotRunningError) {
+        setUnansweredAfter(roundBefore);
+      } else {
+        setUnansweredAfter(null);
+        setError(errorMessage(e));
+      }
     } finally {
       setSending(false);
     }
   }
+
+  // Try again: every moment while NotVid is away, and right when the page reconnects.
+  const latestSend = useRef(send);
+  latestSend.current = send;
+  useEffect(() => {
+    if (!waiting) return;
+    if (connected) void latestSend.current();
+    const timer = window.setInterval(() => void latestSend.current(), RETRY_MS);
+    return () => window.clearInterval(timer);
+  }, [waiting, connected]);
 
   // Esc closes; ⌘↵ sends (or closes once sent). Keys don't reach the page's shortcuts.
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -56,7 +89,8 @@ export function SendDialog({ project, agentWaiting, onClose }: Props) {
             message={message}
             setMessage={setMessage}
             error={error}
-            sending={sending}
+            sending={sending || waiting}
+            waiting={waiting}
             onSend={send}
             onCancel={onClose}
           />
@@ -73,11 +107,13 @@ interface FormProps {
   setMessage: (message: string) => void;
   error: string | null;
   sending: boolean;
+  /** Pressed, but NotVid isn't running: it is sent when NotVid is back. */
+  waiting: boolean;
   onSend: () => void;
   onCancel: () => void;
 }
 
-function SendForm({ project, agentWaiting, message, setMessage, error, sending, onSend, onCancel }: FormProps) {
+function SendForm({ project, agentWaiting, message, setMessage, error, sending, waiting, onSend, onCancel }: FormProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => textareaRef.current?.focus({ preventScroll: true }), []);
 
@@ -123,13 +159,19 @@ function SendForm({ project, agentWaiting, message, setMessage, error, sending, 
       </label>
       <p className="files mono">Writes notvid.json{snapshots ? ` · ${plural(snapshots, "snapshot")} in .notvid/snapshots` : ""}</p>
       {error && <p className="error">{error}</p>}
+      {waiting && (
+        <p className="error" role="status">
+          NotVid isn't running right now. Your notes are saved. Keep this open and they're sent as soon as your agent, or <code>npx notvid</code> in this
+          folder, starts it again.
+        </p>
+      )}
       <div className="dialog-foot">
         <span className="grow" />
         <button className="ghost" onClick={onCancel}>
           Cancel
         </button>
         <button className="send" onClick={onSend} disabled={sending}>
-          {sending ? "Sending…" : "Send"} <kbd>⌘↵</kbd>
+          {waiting ? "Waiting for NotVid…" : sending ? "Sending…" : "Send"} <kbd>⌘↵</kbd>
         </button>
       </div>
     </>
@@ -143,7 +185,7 @@ function SentMessage({ round, agentWasWaiting, onClose }: { round: number; agent
       <p className="lead">
         {agentWasWaiting
           ? `Round ${round} is on its way. Your agent opens NotVid again with its next render.`
-          : `Round ${round} is saved in notvid.json, but no agent is waiting right now. Ask your agent to run:`}
+          : `Round ${round} is saved, and your agent gets it the next time it asks. If it isn't running, tell it to run:`}
       </p>
       {!agentWasWaiting && <pre className="cmd mono">npx notvid review --wait</pre>}
       {/* The agent opens a new tab with its next render. With no agent waiting, the tab stays: it shows what to run. */}

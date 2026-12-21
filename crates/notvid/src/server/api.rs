@@ -20,6 +20,7 @@ use notvid_core::{Store, report, session};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::fs;
+use std::path::PathBuf;
 
 // ---------- reading ----------
 
@@ -245,18 +246,32 @@ pub async fn delete_note(State(state): State<ServerState>, UrlPath(id): UrlPath<
 // ---------- sending ----------
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SubmitBody {
     message: Option<String>,
+    /// Sent when the page tries again after getting no answer: the round before its first try.
+    after_round: Option<u32>,
+    /// The folder the page shows. A page that kept trying while NotVid was away may reach
+    /// a NotVid that started on the same port for another folder.
+    dir: Option<PathBuf>,
 }
 
 /// `POST /api/submit`: "Send to agent".
 pub async fn submit(State(state): State<ServerState>, Json(body): Json<SubmitBody>) -> ApiResult<Json<Value>> {
+    if body.dir.is_some_and(|dir| dir != state.store.dir()) {
+        return Err(anyhow::anyhow!("NotVid is open for another folder now. Start it again in this one to send").into());
+    }
     let report = change_project(&state, move |project, _| {
-        session::submit(project, body.message);
+        // A round past `after_round` means the first try did arrive; don't send it twice.
+        let already_sent = body.after_round.is_some_and(|round| project.session.round > round);
+        if !already_sent {
+            session::submit(project, body.message);
+        }
         Ok(report::build_report(project, true))
     })
     .await?;
     Ok(Json(json!({
+        "round": report.round,
         "open": report.open,
         "videos": report.videos.len(),
         "agentWaiting": state.is_agent_waiting(),

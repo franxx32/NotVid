@@ -28,11 +28,24 @@ pub fn find_running(store: &Store) -> Option<String> {
     if is_ours { Some(page_url(file.port)) } else { None }
 }
 
-/// Hold `/api/agent` open on a background thread until this process exits,
-/// so the running server's page shows "Agent is waiting".
-pub fn hold_agent_lease(store: &Store) {
-    let Some(file) = ServerFile::read(store) else { return };
-    std::thread::spawn(move || {
+/// The connection that tells another server's page "Agent is waiting" (see [`hold_agent_lease`]).
+pub struct AgentLease {
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl AgentLease {
+    /// The connection ended: that server is gone, so nobody can send anything through it.
+    pub fn is_lost(&self) -> bool {
+        self.thread.is_finished()
+    }
+}
+
+/// Hold `/api/agent` open on a background thread until this process exits or the server
+/// goes away, so the running server's page shows "Agent is waiting".
+pub fn hold_agent_lease(store: &Store) -> AgentLease {
+    let file = ServerFile::read(store);
+    let thread = std::thread::spawn(move || {
+        let Some(file) = file else { return };
         let Some(mut socket) = connect(file.port, Duration::from_millis(500)) else { return };
         let request =
             format!("GET /api/agent HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAccept: text/event-stream\r\n\r\n", file.port);
@@ -43,6 +56,7 @@ pub fn hold_agent_lease(store: &Store) {
         let mut buffer = [0u8; 512];
         while matches!(socket.read(&mut buffer), Ok(bytes) if bytes > 0) {}
     });
+    AgentLease { thread }
 }
 
 fn connect(port: u16, timeout: Duration) -> Option<TcpStream> {

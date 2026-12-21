@@ -20,11 +20,29 @@ export function swallowNextClick() {
   window.setTimeout(() => document.removeEventListener("click", swallow, { capture: true }), 600);
 }
 
-/** Set `video.currentTime` and wait until the browser has that frame ready. */
-export function seekAndWait(video: Pick<HTMLVideoElement, "currentTime" | "addEventListener">, time: number): Promise<void> {
-  return new Promise((resolve) => {
-    video.addEventListener("seeked", () => resolve(), { once: true });
-    video.currentTime = time;
+/** How long a seek may take before we give up on it. */
+const SEEK_TIMEOUT_MS = 10_000;
+
+/**
+ * Set `video.currentTime` and wait until the browser has that frame ready.
+ * Rejects if the video fails to load or takes too long (the server may have stopped).
+ */
+export function seekAndWait(video: HTMLVideoElement, time: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const finish = (error?: Error) => {
+      window.clearTimeout(timer);
+      video.removeEventListener("seeked", onSeeked);
+      video.removeEventListener("error", onError);
+      if (error) reject(error);
+      else resolve();
+    };
+    const onSeeked = () => finish();
+    const onError = () => finish(new Error("the video stopped loading"));
+    const timer = window.setTimeout(() => finish(new Error("the video took too long to load")), SEEK_TIMEOUT_MS);
+    video.addEventListener("seeked", onSeeked);
+    video.addEventListener("error", onError);
+    if (video.error) onError();
+    else video.currentTime = time;
   });
 }
 

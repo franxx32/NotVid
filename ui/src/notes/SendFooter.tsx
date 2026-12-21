@@ -9,10 +9,12 @@ export function SendFooter({ project, agentWaiting, onSend }: { project: Project
   const openTotal = openNoteCount(project);
   const videosWithOpenNotes = videos.filter((video) => video.notes.some(isOpen)).length;
   const session = project?.session;
+  // Feedback was sent before the agent asked for it: it gets it when it does.
+  const notPickedUp = session?.status === "submitted" && !!session.undelivered && !agentWaiting;
   // Feedback was sent and nobody is waiting for more: the agent is busy fixing.
-  const agentWorking = session?.status === "submitted" && !agentWaiting;
+  const agentWorking = session?.status === "submitted" && !agentWaiting && !notPickedUp;
 
-  const agentLabel = agentWaiting ? "Agent is waiting" : agentWorking ? `Agent is working · round ${session?.round}` : "No agent waiting";
+  const agentLabel = agentWaiting ? "Agent is waiting" : notPickedUp ? "Sent · not picked up yet" : agentWorking ? `Agent is working · round ${session?.round}` : "No agent waiting";
   const agentClass = agentWaiting ? " waiting" : agentWorking ? " working" : "";
 
   return (
